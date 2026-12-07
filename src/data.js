@@ -8,7 +8,7 @@ NV.ZONES = [
   {
     id: 1, name: '金蝦平原', unlocked: true,
     rect: { x: 20, y: 40, w: 610, h: 660 },
-    hunt: { x: 60, y: 300, w: 520, h: 330 },   // 避開左上指令小抄
+    hunt: { x: 60, y: 110, w: 520, h: 520 },
     gate: { x: 650, y: 380 },                // 村莊出口
     color: 0xe8c66a, accent: 0xb8923a,
     levelRange: [1, 15],
@@ -36,7 +36,7 @@ NV.ZONES = [
   {
     id: 3, name: '渾沌祭壇', unlocked: false, unlockText: '瞭望塔 2 級開放',
     rect: { x: 1290, y: 40, w: 610, h: 660 },
-    hunt: { x: 1340, y: 320, w: 500, h: 310 },  // 避開右上排行榜
+    hunt: { x: 1340, y: 110, w: 500, h: 520 },
     gate: { x: 1270, y: 380 },
     color: 0x8a76a8, accent: 0x5a4a78,
     levelRange: [30, 50],
@@ -65,10 +65,11 @@ NV.EMPTY_LOTS = [
 
 // 指令小抄（畫面上只列中文）
 NV.CHEATSHEET = [
-  '!加入　生出你的薯來姆',
+  '!加入　生出你的薯來姆（說明書在聊天室）',
   '!打 1　去金蝦平原打怪',
   '!練　　去訓練場掛機',
   '!我　　看自己的狀態',
+  '!排行　看等級榜',
 ];
 
 NV.SLIME_COLORS = [

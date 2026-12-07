@@ -77,18 +77,19 @@ NV.MainScene = class extends Phaser.Scene {
   // ---------- 畫面 UI ----------
   drawUI() {
     const U = NV.util, C = NV.CONFIG;
-    // 左上：指令小抄
-    const sheet = this.add.container(40, 60).setDepth(9000);
-    const bg = this.add.graphics();
-    bg.fillStyle(0x2a1d12, 0.72).fillRoundedRect(0, 0, 330, 44 + NV.CHEATSHEET.length * 32, 14);
-    sheet.add(bg);
-    sheet.add(this.add.text(16, 10, '指令', U.textStyle(22, '#ffe7a8')));
-    NV.CHEATSHEET.forEach((t, i) => sheet.add(this.add.text(16, 44 + i * 32, t, U.textStyle(20))));
+    // 左上（畫面最上緣）：指令提示輪播，一次一條
+    this.tipIndex = 0;
+    this.tipText = this.add.text(24, 8, '💡 ' + NV.CHEATSHEET[0], U.textStyle(22, '#ffe7a8')).setDepth(9000);
+    this.time.addEvent({ delay: NV.CONFIG.tipRotateSec * 1000, loop: true, callback: () => {
+      this.tipIndex = (this.tipIndex + 1) % NV.CHEATSHEET.length;
+      this.tweens.add({ targets: this.tipText, alpha: 0, duration: 250, yoyo: true,
+        onYoyo: () => this.tipText.setText('💡 ' + NV.CHEATSHEET[this.tipIndex]) });
+    } });
 
-    // 右上：等級榜
-    this.board = this.add.container(C.width - 380, 60).setDepth(9000);
+    // 右上：等級榜，有人打 !排行 才顯示一段時間
+    this.board = this.add.container(C.width - 380, 60).setDepth(9000).setVisible(false);
     const bb = this.add.graphics();
-    bb.fillStyle(0x2a1d12, 0.72).fillRoundedRect(0, 0, 340, 230, 14);
+    bb.fillStyle(0x2a1d12, 0.8).fillRoundedRect(0, 0, 340, 230, 14);
     this.board.add(bb);
     this.board.add(this.add.text(16, 10, '🏆 等級榜', U.textStyle(22, '#ffe7a8')));
     this.boardText = this.add.text(16, 46, '', U.textStyle(19, '#ffffff', { lineSpacing: 8 }));
@@ -109,7 +110,7 @@ NV.MainScene = class extends Phaser.Scene {
 
   log(msg) {
     this.logs.push(msg);
-    if (this.logs.length > 3) this.logs.shift();
+    if (this.logs.length > 2) this.logs.shift();
     this.banner.setText(this.logs.join('　｜　'));
   }
 
@@ -125,6 +126,18 @@ NV.MainScene = class extends Phaser.Scene {
     const top = list.sort((a, b) => b.level - a.level || b.exp - a.exp).slice(0, 5);
     this.boardText.setText(top.map((s, i) => (i + 1) + '. ' + s.name.slice(0, 12) + '  Lv' + s.level).join('\n') || '還沒有人加入');
     this.countText.setText('薯來姆 ' + this.slimes.size + ' 隻　中位數 Lv' + Math.floor(this.medianLevel));
+  }
+
+  showBoard() {
+    this.refreshStats();
+    if (!this.board.visible) {
+      this.board.setVisible(true).setAlpha(0);
+      this.tweens.add({ targets: this.board, alpha: 1, duration: 300 });
+    }
+    if (this.boardTimer) this.boardTimer.remove();
+    this.boardTimer = this.time.delayedCall(NV.CONFIG.boardShowSec * 1000, () => {
+      this.tweens.add({ targets: this.board, alpha: 0, duration: 400, onComplete: () => this.board.setVisible(false) });
+    });
   }
 
   // 晚加入追趕倍率
@@ -192,6 +205,7 @@ NV.MainScene = class extends Phaser.Scene {
       case '!打': case '!h': return this.cmdHunt(sl, args[0]);
       case '!練': case '!t': return this.cmdTrain(sl);
       case '!我': case '!me': return this.cmdMe(sl);
+      case '!排行': case '!rank': return this.showBoard();
     }
     if (!m.isMod) return;
     switch (cmd) {

@@ -11,6 +11,10 @@ NV.CONFIG = {
   commandCooldownMs: 3000,     // 同一人指令冷卻（企劃 30 秒，原型先短一點方便測）
   maxSlimes: 150,
 
+  // 畫面 UI
+  tipRotateSec: 8,    // 左上指令提示幾秒換一條
+  boardShowSec: 20,   // !排行 顯示幾秒
+
   // 整體遊戲速度（泥球實測 0.5 倍剛好）。幽靈、復活、休息等計時以實際秒數為準，不受影響。
   gameSpeed: 0.5,
 
