@@ -11,24 +11,25 @@ NV.monsterStats = (lv, kind) => ({
 });
 
 NV.Battle = class {
-  constructor(scene, zone, x, y, level) {
+  constructor(scene, zone, band, x, y, level) {
     const U = NV.util;
     this.scene = scene;
     this.zone = zone;
+    this.band = band;
     this.x = x; this.y = y;
     this.level = level;
     this.slimes = [];
     this.contrib = new Map();
     this.monsters = [];
     this.done = false;
-    const n = U.randInt(1, 3);
+    const n = U.randInt(1, 2);   // 先 1～2 隻，有人加入再加怪
     for (let i = 0; i < n; i++) this.addMonster();
   }
 
   addMonster() {
     const U = NV.util, s = this.scene;
-    const kind = U.pick(this.zone.monsters);
-    const lv = U.clamp(this.level + U.randInt(-1, 1), this.zone.levelRange[0], this.zone.levelRange[1]);
+    const kind = this.band.monster;
+    const lv = U.clamp(this.level + U.randInt(-1, 0), this.band.lv[0], this.band.lv[1]);
     const st = NV.monsterStats(lv, kind);
     const i = this.monsters.length;
     const m = {

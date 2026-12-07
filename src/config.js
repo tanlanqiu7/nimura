@@ -16,7 +16,8 @@ NV.CONFIG = {
 
   // 薯來姆成長
   maxLevel: 50,
-  expToNext: (lv) => Math.floor(20 * Math.pow(lv, 1.6)),   // 前快後慢
+  expScale: 3.2,             // 升級所需經驗倍率（目標：開荒約 20 分鐘到 Lv5）
+  expToNext: (lv) => Math.floor(20 * NV.CONFIG.expScale * Math.pow(lv, 1.6)),   // 前快後慢
   baseStats: (lv) => ({
     maxHp: 60 + 14 * (lv - 1),
     atk: 10 + 2.6 * (lv - 1),

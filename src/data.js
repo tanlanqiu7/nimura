@@ -11,11 +11,12 @@ NV.ZONES = [
     hunt: { x: 60, y: 300, w: 520, h: 330 },   // 避開左上指令小抄
     gate: { x: 650, y: 380 },                // 村莊出口
     color: 0xe8c66a, accent: 0xb8923a,
-    levelRange: [1, 16],
-    monsters: [
-      { name: '圓滾滾', color: 0xf3d27a, hpMul: 1.0, atkMul: 0.9 },
-      { name: '炸蝦獸', color: 0xe0883a, hpMul: 0.9, atkMul: 1.15 },
-      { name: '饅頭怪', color: 0xf6efe0, hpMul: 1.25, atkMul: 0.8 },
+    levelRange: [1, 15],
+    // 越遠越強：從村口往外分段，薯來姆自動走到打得贏的最遠段
+    bands: [
+      { x: [410, 580], lv: [1, 5],   monster: { name: '圓滾滾', color: 0xf3d27a, hpMul: 1.0, atkMul: 0.9 } },
+      { x: [235, 410], lv: [5, 10],  monster: { name: '饅頭怪', color: 0xf6efe0, hpMul: 1.25, atkMul: 0.8 } },
+      { x: [60, 235],  lv: [10, 15], monster: { name: '炸蝦獸', color: 0xe0883a, hpMul: 0.9, atkMul: 1.15 } },
     ],
   },
   {
@@ -24,10 +25,12 @@ NV.ZONES = [
     hunt: { x: 80, y: 780, w: 1760, h: 220 },
     gate: { x: 960, y: 660 },
     color: 0x7fa58a, accent: 0x4f7560,
-    levelRange: [14, 34],
-    monsters: [
-      { name: '蔓德拉草', color: 0x9bc46a, hpMul: 1.0, atkMul: 1.0 },
-      { name: '綠蝸牛', color: 0x6fbf73, hpMul: 1.3, atkMul: 0.85 },
+    levelRange: [15, 32],
+    // 蝸林從村口（中間上方）往左右兩側越遠越強，第二階段再細調
+    bands: [
+      { lv: [15, 24], monster: { name: '蔓德拉草', color: 0x9bc46a, hpMul: 1.0, atkMul: 1.0 } },
+      { lv: [20, 28], monster: { name: '豬排獸', color: 0xd99a6a, hpMul: 1.1, atkMul: 1.0 } },
+      { lv: [24, 32], monster: { name: '綠蝸牛', color: 0x6fbf73, hpMul: 1.3, atkMul: 0.85 } },
     ],
   },
   {
@@ -37,9 +40,10 @@ NV.ZONES = [
     gate: { x: 1270, y: 380 },
     color: 0x8a76a8, accent: 0x5a4a78,
     levelRange: [30, 50],
-    monsters: [
-      { name: '神聖鼠人', color: 0xd9d0f0, hpMul: 1.0, atkMul: 1.1 },
-      { name: '幽影狐狸', color: 0x6a5a9a, hpMul: 0.9, atkMul: 1.25 },
+    bands: [
+      { lv: [30, 40], monster: { name: '幽影狐狸', color: 0x6a5a9a, hpMul: 0.9, atkMul: 1.25 } },
+      { lv: [35, 45], monster: { name: '雪犬師', color: 0xe6f0f8, hpMul: 1.0, atkMul: 1.1 } },
+      { lv: [40, 50], monster: { name: '神聖鼠人', color: 0xd9d0f0, hpMul: 1.0, atkMul: 1.1 } },
     ],
   },
 ];

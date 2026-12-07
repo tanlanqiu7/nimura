@@ -74,12 +74,11 @@ NV.Slime = class {
         break;
       case 'toZone': {
         const z = NV.ZONES[this.zone - 1];
-        this.path = [{ x: z.gate.x, y: z.gate.y + U.rand(-20, 20) }, U.pointInRect(z.hunt)];
+        this.path = [{ x: z.gate.x, y: z.gate.y + U.rand(-20, 20) }, this.scene.huntPoint(this)];
         break;
       }
       case 'hunting': {
-        const z = NV.ZONES[this.zone - 1];
-        this.path = [U.pointInRect(z.hunt)];
+        this.path = [this.scene.huntPoint(this)];
         break;
       }
       case 'toVillage': {
@@ -211,6 +210,8 @@ NV.Slime = class {
         this.icon.setText(Math.ceil(this.timer) + '');
         if (this.timer <= 0) {
           this.hp = this.stats.maxHp;
+          this.state = 'idle';   // 先脫離幽靈狀態，goOut 才會動
+          this.body.setAlpha(1);
           this.scene.floatText(this.x, this.y - 40, '復活！', '#fff3b0');
           this.goOut();
         }

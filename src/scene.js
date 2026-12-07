@@ -146,13 +146,29 @@ NV.MainScene = class extends Phaser.Scene {
     return best;
   }
 
+  // 越遠越強：選打得贏的最遠一段（該段最低等級 ≤ 自己等級）
+  bandFor(sl) {
+    const z = NV.ZONES[sl.zone - 1];
+    let band = z.bands[0];
+    for (const b of z.bands) if (b.lv[0] <= sl.level) band = b;
+    return band;
+  }
+
+  huntPoint(sl) {
+    const z = NV.ZONES[sl.zone - 1];
+    const band = this.bandFor(sl);
+    const p = NV.util.pointInRect(z.hunt);
+    if (band.x) p.x = NV.util.rand(band.x[0], band.x[1] - 80);
+    return p;
+  }
+
   startBattle(sl) {
     const z = NV.ZONES[sl.zone - 1];
     const r = z.hunt;
     const x = NV.util.clamp(sl.x, r.x, r.x + r.w - 100);
     const y = NV.util.clamp(sl.y, r.y, r.y + r.h);
-    const lv = NV.util.clamp(sl.level, z.levelRange[0], z.levelRange[1]);
-    const b = new NV.Battle(this, z, x + 20, y, lv);
+    const band = this.bandFor(sl);
+    const b = new NV.Battle(this, z, band, x + 20, y, sl.level);
     this.battles.push(b);
     b.addSlime(sl);
   }
