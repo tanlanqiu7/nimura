@@ -28,9 +28,9 @@ NV.ZONES = [
     levelRange: [15, 32],
     // 蝸林從村口（中間上方）往左右兩側越遠越強，第二階段再細調
     bands: [
-      { lv: [15, 24], monster: { name: '蔓德拉草', color: 0x9bc46a, hpMul: 1.0, atkMul: 1.0 } },
-      { lv: [20, 28], monster: { name: '豬排獸', color: 0xd99a6a, hpMul: 1.1, atkMul: 1.0 } },
-      { lv: [24, 32], monster: { name: '綠蝸牛', color: 0x6fbf73, hpMul: 1.3, atkMul: 0.85 } },
+      { lv: [15, 21], monster: { name: '蔓德拉草', color: 0x9bc46a, hpMul: 1.0, atkMul: 1.0 } },
+      { lv: [21, 27], monster: { name: '豬排獸', color: 0xd99a6a, hpMul: 1.1, atkMul: 1.0 } },
+      { lv: [27, 32], monster: { name: '綠蝸牛', color: 0x6fbf73, hpMul: 1.3, atkMul: 0.85 } },
     ],
   },
   {
@@ -41,9 +41,9 @@ NV.ZONES = [
     color: 0x8a76a8, accent: 0x5a4a78,
     levelRange: [30, 50],
     bands: [
-      { lv: [30, 40], monster: { name: '幽影狐狸', color: 0x6a5a9a, hpMul: 0.9, atkMul: 1.25 } },
-      { lv: [35, 45], monster: { name: '雪犬師', color: 0xe6f0f8, hpMul: 1.0, atkMul: 1.1 } },
-      { lv: [40, 50], monster: { name: '神聖鼠人', color: 0xd9d0f0, hpMul: 1.0, atkMul: 1.1 } },
+      { lv: [30, 37], monster: { name: '幽影狐狸', color: 0x6a5a9a, hpMul: 0.9, atkMul: 1.25 } },
+      { lv: [37, 44], monster: { name: '雪犬師', color: 0xe6f0f8, hpMul: 1.0, atkMul: 1.1 } },
+      { lv: [44, 50], monster: { name: '神聖鼠人', color: 0xd9d0f0, hpMul: 1.0, atkMul: 1.1 } },
     ],
   },
 ];
