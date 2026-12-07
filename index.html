@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>泥村物語</title>
+<style>
+  html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; }
+  #game { width: 100vw; height: 100vh; }
+  #test { display: none; position: fixed; left: 12px; bottom: 34px; gap: 6px; z-index: 10;
+          background: rgba(30,20,12,.85); padding: 8px; border-radius: 8px; font: 14px sans-serif; }
+  #test input, #test button { font-size: 14px; padding: 4px 8px; }
+</style>
+</head>
+<body>
+<div id="game"></div>
+<div id="test">
+  <input id="tname" placeholder="名字（預設 泥球＝主播）" size="16">
+  <input id="tcmd" placeholder="指令，例如 !加入" size="18">
+  <button id="tsend">送出</button>
+  <button id="tbots">+10 假觀眾</button>
+</div>
+<script src="lib/phaser.min.js"></script>
+<script src="src/config.js"></script>
+<script src="src/data.js"></script>
+<script src="src/util.js"></script>
+<script src="src/chat.js"></script>
+<script src="src/slime.js"></script>
+<script src="src/battle.js"></script>
+<script src="src/scene.js"></script>
+<script src="src/main.js"></script>
+</body>
+</html>
