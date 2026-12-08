@@ -61,7 +61,7 @@ NV.EventManager = class {
 
   rollNext() { const [a, b] = NV.CONFIG.eventEveryMin; return this.scene.rt + NV.util.rand(a, b) * 60; }
 
-  def(key) { return NV.EVENTS.find((e) => e.key === key || e.name === key || e.name.startsWith(key)); }
+  def(key) { return key ? NV.EVENTS.find((e) => e.key === key || e.name === key || e.name.includes(key)) : null; }
   active(key) { return !!(this.cur && this.cur.def.key === key); }
   zoneOf(key) { return this.active(key) ? this.cur.zone : 0; }
   get choice() { return this.scene.rt < this.choiceUntil ? this.choiceVal : 0; }
@@ -93,7 +93,7 @@ NV.EventManager = class {
   start(key) {
     const s = this.scene, U = NV.util, C = NV.CONFIG;
     const def = this.def(key);
-    if (!def) { s.banner2('找不到事件：' + key + '（' + NV.EVENTS.map((e) => e.name).join('、') + '）', 6); return; }
+    if (!def) { s.banner2('找不到事件：' + key); return; }
     if (this.cur) this.end(true);
     this.cur = { def, endAt: s.rt + def.min * 60 };
     this.nextAt = this.rollNext();
@@ -135,7 +135,7 @@ NV.EventManager = class {
         }
         s.battles.push(f);
         c.fight = f;
-        msg = def.icon + ' ' + def.name + '出現在 ' + z.name + '！' + (def.key === 'elite' ? '同區一起圍毆！' : '快打它，2 分鐘後逃跑！');
+        msg = def.icon + ' ' + (def.key === 'elite' ? '菁英' : def.name) + '出現在 ' + z.name + '！' + (def.key === 'elite' ? '同區一起圍毆！' : '快打它，2 分鐘後逃跑！');
         break;
       }
       case 'thief': {

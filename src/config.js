@@ -80,8 +80,8 @@ NV.CONFIG = {
 
   // 寶物掉落：每隻怪、每個參戰者各擲一次（依區 1/2/3）。用 tools/treasure.js 量擊殺速度反推：
   // 區域寶物每人在該區約 45 分鐘一個、不限區約 2 小時一個
-  treasureZoneRate: [0.0010, 0.0008, 0.00055],
-  treasureAnyRate:  [0.00045, 0.00038, 0.0002],
+  treasureZoneRate: [0.00127, 0.0009, 0.00065],
+  treasureAnyRate:  [0.00033, 0.00035, 0.00031],
   bossTreasureTop: 0.25, bossTreasureMvp: 0.50,
   piggyMinutes: 3,             // 小豬撲滿每 10 分鐘存 N 分鐘收入
   churroRegen: 0.004,          // 吉拿棒：每秒回最大體力的比例
