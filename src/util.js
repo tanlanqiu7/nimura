@@ -5,6 +5,13 @@ NV.util = {
   rand: (a, b) => a + Math.random() * (b - a),
   randInt: (a, b) => Math.floor(a + Math.random() * (b - a + 1)),
   pick: (arr) => arr[Math.floor(Math.random() * arr.length)],
+  shuffle: (arr) => {
+    for (let i = arr.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [arr[i], arr[j]] = [arr[j], arr[i]];
+    }
+    return arr;
+  },
   clamp: (v, a, b) => Math.max(a, Math.min(b, v)),
   dist: (a, b) => Math.hypot(a.x - b.x, a.y - b.y),
   hash: (s) => {
