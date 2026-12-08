@@ -13,8 +13,8 @@ NV.monsterStats = (lv, kind) => ({
 // 技能數值（倍率是「攻擊力 ×」）。改這裡就能調平衡。
 NV.SKILL_FX = {
   shield:     { dur: 5, reduce: 0.5 },                 // 舉盾：自身減傷
-  revenge:    { dur: 15, defMul: 1.8 },                // 復仇：被打時反擊 防禦×1.5
-  holyShield: { dur: 15, shield: 0.3, regen: 0.02, counter: 3 },   // 聖盾：護盾 30% 最大血、每秒回 2%
+  charge:     { mul: 1.4, stun: 1.5 },                 // 衝鋒：衝向血最多的怪，暈眩；開場先放
+  holyShield: { dur: 15, shield: 0.3, regen: 0.02, counter: 3.6 },  // 聖盾：護盾 30% 最大血、每秒回 2%，期間被打反擊 防禦×3.6
   whirl:      { mul: 1.2 },                            // 旋風斬：全體
   lastStand:  { max: 0.3 },                            // 背水
   fearless:   { mul: 1.3, step: 0.1, hits: 3 },        // 無畏斬
@@ -33,8 +33,8 @@ NV.SKILL_FX = {
   holyLight:  { hp: 0.4, dmgMul: 1.5 },                             // 聖光
   twinBlade:  { mul: 0.8, hits: 2 },                   // 雙刃
   greed:      { chance: 0.25 },                        // 貪婪
-  poison:     { mul: 2.2, dot: 0.8, dur: 6 },          // 毒刃：每秒 攻擊×0.3
-  ambush:     { mul: 1.6 },                            // 偷襲
+  bloodBlade: { mul: 1.3, hits: 2 },                   // 血刃：必暴擊雙斬，每隻怪限一次
+  ambush:     { mul: 1.3 },                            // 偷襲
   shadowBlade:{ mul: 4.0, below: 0.35 },               // 影刃
   shuriken:   { mul: 1.25, min: 2, max: 5 },            // 手裡劍
   clone:      { dur: 10 },                             // 影分身：期間傷害 ×2
@@ -118,6 +118,7 @@ NV.Battle = class {
     sl.state = 'fighting';
     sl.icon.setText('');
     sl.path = [this.slotPos(this.slimes.length - 1)];
+    if (sl.has('charge')) sl.cds.charge = 0;   // 衝鋒：開場先放
     this.onJoin(sl);
   }
 
@@ -190,9 +191,9 @@ NV.Battle = class {
     this.st(sl).tank += dmg;
     s.floatText(sl.x, sl.y - 20, dmg, '#ff8a7a', 15);
     sl.takeDamage(dmg);
-    // 復仇：被打就反擊
-    if (m && m.hp > 0 && sl.buff('revenge') && sl.state === 'fighting') {
-      this.hitFlat(sl, m, sl.stats.def * FX.revenge.defMul * (sl.buff('regen') ? FX.holyShield.counter : 1));
+    // 聖盾期間被打就反擊
+    if (m && m.hp > 0 && sl.has('holyShield') && sl.buff('regen') && sl.state === 'fighting') {
+      this.hitFlat(sl, m, sl.stats.def * FX.holyShield.counter);
     }
     return dmg;
   }
@@ -257,7 +258,13 @@ NV.Battle = class {
       case 'shield':
         if (sl.hp / sl.stats.maxHp > 0.85) return false;
         sl.buffs.shield = { until: now + FX.shield.dur }; return true;
-      case 'revenge': sl.buffs.revenge = { until: now + FX.revenge.dur }; return true;
+      case 'charge': {
+        const m = this.aliveMonsters.reduce((a, b) => (b.hp > a.hp ? b : a));
+        this.scene.tweens.add({ targets: sl.gfx, x: Math.max(0, m.x - sl.x - 20), duration: 120, yoyo: true });
+        this.hit(sl, m, FX.charge.mul, { skill: 1 });
+        if (m.hp > 0) m.frozenUntil = Math.max(m.frozenUntil, now + FX.charge.stun);
+        return true;
+      }
       case 'holyShield':
         sl.shield = sl.stats.maxHp * FX.holyShield.shield;
         sl.buffs.regen = { until: now + FX.holyShield.dur, v: FX.holyShield.regen }; return true;
@@ -305,10 +312,11 @@ NV.Battle = class {
         return true;
       }
       case 'twinBlade': for (let i = 0; i < FX.twinBlade.hits; i++) this.hit(sl, this.pickTarget(), FX.twinBlade.mul, { skill: 1 }); return true;
-      case 'poison': {
-        if (!t) return false;
-        this.hit(sl, t, FX.poison.mul, { skill: 1 });
-        if (t.hp > 0) t.dots.push({ src: sl, dps: this.effAtk(sl) * FX.poison.dot, until: now + FX.poison.dur, acc: 0 });
+      case 'bloodBlade': {
+        const m = this.aliveMonsters.find((x) => !x.bladed || !x.bladed.has(sl));
+        if (!m) return false;
+        (m.bladed = m.bladed || new Set()).add(sl);
+        for (let i = 0; i < FX.bloodBlade.hits; i++) this.hit(sl, m, FX.bloodBlade.mul, { crit: true, skill: 1 });
         return true;
       }
       case 'shadowBlade': {

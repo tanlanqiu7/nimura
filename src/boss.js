@@ -250,7 +250,7 @@ NV.BossFight = class extends NV.Battle {
     if (n === 2) all.forEach((x) => x.heal(x.stats.maxHp * 0.3));
     if (n === 3) m.frozenUntil = now + 5;
     if (n === 4) all.forEach((x) => { x.buffs.diceHurt = { until: now + 15 }; });
-    if (n === 5) all.forEach((x) => { for (const k of ['shield', 'revenge', 'regen', 'arrowRain', 'clone', 'diceAtk', 'invuln']) delete x.buffs[k]; x.shield = 0; });
+    if (n === 5) all.forEach((x) => { for (const k of ['shield', 'regen', 'arrowRain', 'clone', 'diceAtk', 'invuln']) delete x.buffs[k]; x.shield = 0; });
     if (n === 6) {
       const band = NV.ZONES[2].bands[2];
       for (let i = 0; i < 2; i++) this.addMonster({ kind: band.monster, lv: U.randInt(band.lv[0], band.lv[1]), x: m.x - 20, y: m.y + (i ? 80 : -80) });

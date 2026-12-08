@@ -112,7 +112,7 @@ NV.FIRST_JOBS = ['guard', 'archer', 'scholar', 'rogue'];
 // 技能（全部自動施放）。cd＝冷卻（遊戲秒），數值在 battle.js 的 NV.SKILL_FX
 NV.SKILLS = {
   guard:    [{ lv: 5,  key: 'shield',    name: '舉盾', cd: 15 }, { lv: 10, key: 'taunt',  name: '嘲諷', passive: true }],
-  knight:   [{ lv: 20, key: 'revenge',   name: '復仇', cd: 20 }, { lv: 30, key: 'undying', name: '不滅', passive: true },
+  knight:   [{ lv: 20, key: 'charge',    name: '衝鋒', cd: 12 }, { lv: 30, key: 'undying', name: '不滅', passive: true },
              { lv: 40, key: 'holyShield', name: '聖盾', cd: 40 }],
   warrior:  [{ lv: 20, key: 'whirl',     name: '旋風斬', cd: 10 }, { lv: 30, key: 'lastStand', name: '背水', passive: true },
              { lv: 40, key: 'fearless',  name: '無畏斬', cd: 18 }],
@@ -127,7 +127,7 @@ NV.SKILLS = {
   priest:   [{ lv: 20, key: 'heal',      name: '治癒', cd: 10 }, { lv: 30, key: 'aura',  name: '祝福光環', passive: true },
              { lv: 40, key: 'holyLight', name: '聖光', cd: 60 }],
   rogue:    [{ lv: 5,  key: 'twinBlade', name: '雙刃', cd: 7 }, { lv: 10, key: 'greed',  name: '貪婪', passive: true }],
-  assassin: [{ lv: 20, key: 'poison',    name: '毒刃', cd: 10 }, { lv: 30, key: 'ambush', name: '偷襲', passive: true },
+  assassin: [{ lv: 20, key: 'bloodBlade', name: '血刃', cd: 6 }, { lv: 30, key: 'ambush', name: '偷襲', passive: true },
              { lv: 40, key: 'shadowBlade', name: '影刃', cd: 15 }],
   ninja:    [{ lv: 20, key: 'shuriken',  name: '手裡劍', cd: 10 }, { lv: 30, key: 'gale',  name: '疾風', passive: true },
              { lv: 40, key: 'clone',     name: '影分身', cd: 40 }],

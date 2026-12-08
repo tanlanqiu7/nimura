@@ -23,7 +23,7 @@ const path = require('path');
     const oe = NV.BossFight.prototype.end;
     NV.BossFight.prototype.end = function (won) { s.bossHpLeft = this.boss.hp / this.boss.maxHp; return oe.call(this, won); };
     s.addBots(N);
-    const hit = {}, deaths = [];
+    const hit = {}, deaths = [], mats = [];
     let t = 0, lastD = 0;
     const step = 100, end = H * 3600 * 1000;
     while (t < end) {
@@ -55,16 +55,22 @@ const path = require('path');
       if (s.village.vote && !s.village.vote.ballots.size) {
         for (const x of s.slimes.values()) s.village.castVote(x, U.randInt(1, 2));
       }
-      if (t % (3600 * 1000) === 0) { deaths.push(D - lastD); lastD = D; }
+      if (t % (3600 * 1000) === 0) {
+        deaths.push(D - lastD); lastD = D;
+        const st = s.village.storage, zs = {};
+        for (const x of s.slimes.values()) zs[x.zone] = (zs[x.zone] || 0) + 1;
+        mats.push(T() + 'h 倉庫 粉' + st.powder + ' 木' + st.wood + ' 碎' + st.chaos + '　區域人數 ' + JSON.stringify(zs));
+      }
     }
     const list = [...s.slimes.values()];
-    return { hit, events, deathsPerHourPerSlime: deaths.map((d) => +(d / N).toFixed(1)).join(' '),
+    return { hit, events, mats, deathsPerHourPerSlime: deaths.map((d) => +(d / N).toFixed(1)).join(' '),
       final: list.map((x) => NV.JOBS[x.job].name + x.level).join(' '), storage: s.village.storage, levels: s.village.levels,
       gold: list.map((x) => x.gold).join(' '), equip: list.map((x) => Object.values(x.equip).join('')).join(' ') };
   }, [N, H]);
   const marks = [5, 10, 15, 20, 25, 30, 32, 35, 40, 45, 50];
   console.log('中位數等級到達時間（小時）：' + marks.map((L) => 'Lv' + L + '=' + (r.hit[L] ?? '-')).join('  '));
   console.log(r.events.join('\n'));
+  console.log('每小時倉庫存量（蓋完剩下的）：\n' + r.mats.join('\n'));
   console.log('每小時每隻倒地次數：' + r.deathsPerHourPerSlime);
   console.log('最後：' + r.final);
   console.log('金幣：' + r.gold + '\n裝備階：' + r.equip);

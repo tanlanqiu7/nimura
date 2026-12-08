@@ -71,7 +71,7 @@ NV.CONFIG = {
   // 怪物比自己低 5 級以上，每低 1 級經驗 −10%，最低 30%
   lowLevelExpFrom: 5, lowLevelExpStep: 0.10, lowLevelExpMin: 0.30,
   materialDropRate: 0.10,      // 每隻怪掉 1 個該區素材的機率（企劃 30%，模擬後先降）
-  lowerMaterialRate: 0.05,     // 另外掉「前面各區」素材的機率（蝸林也掉炸蝦粉、祭壇也掉炸蝦粉和蝸紋木），不然後期蓋不了 2、3 級
+  lowerMaterialRate: 0.10,     // 另外掉「前面各區」素材的機率（蝸林也掉炸蝦粉、祭壇也掉炸蝦粉和蝸紋木），不然後期蓋不了 2、3 級
 
   // 暴擊
   baseCrit: 0.05, baseCritDmg: 1.5, maxCrit: 0.6, maxCritDmg: 2.5,
