@@ -1,9 +1,8 @@
 # 模擬與截圖工具（開發用，不影響遊戲）
 
-需要 Node 與 playwright-core（`npm i playwright-core`，放在 repo 外的資料夾），並指定 Chrome 路徑（腳本內為 /usr/bin/google-chrome）。
+需要 Node 與 playwright（`npm i playwright` 並安裝 Chromium）。
 
-- `sim.js`：暫停 Phaser 迴圈、用固定 100ms 步長推進，量 1/5/20 隻假觀眾到各等級的時間（換算成預設速度下的實際分鐘）。可重現。
-- `rate.js`：把薯來姆鎖在固定等級，量每分鐘經驗，用來反推 config.expTable。
-- `shot.js`：開遊戲截圖並印出狀態統計。
-
-腳本內的 file:///home/user/nimura/index.html 路徑依實際位置修改。
+- `season.js [人數] [小時]`：整局模擬。假觀眾從 Lv1 開始，每 10 分鐘自動轉職、!買、換到打得動的最遠區、隨機投票，中位數等級到頭目等級 −2 就召喚頭目。印出中位數等級到達時間、建築與頭目事件、倒地次數。
+- `jobs.js [人數] [分鐘] [等級]`：職業平衡。同職業 N 隻鎖在固定等級、穿滿當級裝備，量每小時經驗、金幣、倒地。
+- `calibrate.py [人數]`：跑一次整局模擬，依結果反推 `config.expTable`，讓升級節奏接近企劃（Lv5 20 分、Lv20 5 小時、Lv50 25 小時），直接寫回 config.js。跑 2～3 次會收斂。
+- `sim.js`、`rate.js`、`shot.js`：第一階段留下的舊工具（用 google-chrome + playwright-core）。

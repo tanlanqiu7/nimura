@@ -1,0 +1,221 @@
+// 泥村物語 原型：村莊（素材倉庫、建築等級、建築投票）
+window.NV = window.NV || {};
+
+NV.Village = class {
+  constructor(scene) {
+    this.scene = scene;
+    this.storage = {};
+    for (const k of Object.keys(NV.MATERIALS)) this.storage[k] = 0;
+    this.levels = {};
+    this.lots = {};           // 建築 key -> 空地編號
+    for (const d of NV.BUILDING_DEFS) this.levels[d.key] = d.start;
+    this.vote = null;
+    this.nextVoteAt = 0;      // 實際秒
+    this.skipSnapshot = null; // 選「再存一下」時的素材量
+    this.sprites = {};
+  }
+
+  def(key) { return NV.BUILDING_DEFS.find((d) => d.key === key); }
+  level(key) { return this.levels[key] || 0; }
+
+  // ---------- 成本 ----------
+  cost(key, lv) {
+    const C = NV.CONFIG, d = this.def(key);
+    let c;
+    if (lv === 1) c = { powder: 100 };
+    else if (lv === 2) c = { powder: 150, wood: 100 };
+    else if (lv === 3) c = { powder: 200, wood: 150, chaos: 100 };
+    else c = { powder: 200, wood: 150, chaos: 100, [d.boss || 'batter']: 5 };
+    const mul = C.buildCostMul * (lv === 1 && d.discount1 ? d.discount1 : 1);
+    for (const k of Object.keys(c)) if (!['batter', 'shell', 'dice'].includes(k)) c[k] = Math.round(c[k] * mul);
+    return c;
+  }
+
+  canAfford(c) { return Object.keys(c).every((k) => this.storage[k] >= c[k]); }
+
+  costText(c) { return Object.keys(c).map((k) => NV.MATERIALS[k].icon + c[k]).join(' '); }
+
+  // 可以投票的選項：下一級還沒到上限、素材夠
+  affordableOptions() {
+    const out = [];
+    for (const d of NV.BUILDING_DEFS) {
+      if (!d.vote) continue;
+      const next = this.level(d.key) + 1;
+      if (next > d.max) continue;
+      if (d.key === 'watchtower' && next === 2 && !NV.ZONES[1].unlocked) continue;
+      const c = this.cost(d.key, next);
+      if (this.canAfford(c)) out.push({ key: d.key, lv: next, cost: c });
+    }
+    return out;
+  }
+
+  addMaterial(key, n, sl) {
+    this.storage[key] = (this.storage[key] || 0) + n;
+    if (sl) sl.matGiven += n;
+  }
+
+  // ---------- 建造 ----------
+  build(key) {
+    const d = this.def(key);
+    const next = this.level(key) + 1;
+    if (next > d.max) return false;
+    const c = this.cost(key, next);
+    for (const k of Object.keys(c)) this.storage[k] -= c[k];
+    this.levels[key] = next;
+    this.applyEffects(key, true);
+    this.drawBuilding(key);
+    this.scene.banner2(d.name + (next === 1 ? ' 蓋好了！' : ' 升到 ' + next + ' 級！'));
+    return true;
+  }
+
+  // 建築效果（開區、解鎖等）。announce＝剛蓋好時要不要跳訊息
+  applyEffects(key, announce) {
+    if (key === 'watchtower') {
+      const lv = this.level('watchtower');
+      if (lv >= 1) this.scene.unlockZone(2, announce);
+      if (lv >= 2) this.scene.unlockZone(3, announce);
+    }
+  }
+
+  // ---------- 投票 ----------
+  update() {
+    const C = NV.CONFIG, U = NV.util, rt = this.scene.rt;
+    if (this.vote) {
+      if (rt >= this.vote.endAt) this.closeVote();
+      return;
+    }
+    if (rt < this.nextVoteAt) return;
+    const opts = this.affordableOptions();
+    if (!opts.length) return;
+    // 選了「再存一下」：素材變多到能多蓋一種，或過了一段時間才再問
+    if (this.skipSnapshot && opts.length <= this.skipSnapshot.n && rt < this.skipSnapshot.until) return;
+    this.startVote(opts);
+  }
+
+  startVote(opts) {
+    const U = NV.util, C = NV.CONFIG;
+    let pick = U.shuffle(opts.slice());
+    // 瞭望塔是主要開區手段，夠蓋就一定在選項裡
+    const wi = pick.findIndex((o) => o.key === 'watchtower');
+    if (wi > 0) pick.unshift(pick.splice(wi, 1)[0]);
+    pick = pick.slice(0, 2);
+    if (pick.length === 1) pick.push({ skip: true });
+    this.vote = { options: pick, ballots: new Map(), endAt: this.scene.rt + C.voteSec, n: opts.length };
+    this.skipSnapshot = null;
+    this.scene.banner2('🗳 建築投票開始！打 !蓋 1 或 !蓋 2');
+  }
+
+  optionName(o) {
+    if (o.skip) return '再存一下';
+    const d = this.def(o.key);
+    return d.name + (o.lv > 1 ? ' → ' + o.lv + ' 級' : '');
+  }
+
+  castVote(sl, n) {
+    if (!this.vote || !sl) return;
+    if (n !== 1 && n !== 2) return;
+    this.vote.ballots.set(sl.id, n);
+  }
+
+  tally(vote = this.vote) {
+    const t = [0, 0];
+    for (const v of vote.ballots.values()) t[v - 1]++;
+    return t;
+  }
+
+  closeVote(forced) {
+    const C = NV.CONFIG, U = NV.util;
+    const v = this.vote;
+    this.vote = null;
+    this.nextVoteAt = this.scene.rt + C.voteCooldownSec;
+    if (forced === 'veto') { this.scene.banner2('投票被否決了'); this.skipSnapshot = { n: v.n, until: this.scene.rt + C.voteRetrySec }; return; }
+    const t = this.tally(v);
+    // 沒人投就選 1；平手隨機
+    const win = t[0] === t[1] ? (t[0] === 0 ? 0 : U.randInt(0, 1)) : (t[0] > t[1] ? 0 : 1);
+    const o = v.options[win];
+    if (o.skip) {
+      this.skipSnapshot = { n: v.n, until: this.scene.rt + C.voteRetrySec };
+      this.scene.banner2('投票結果：再存一下素材');
+      return;
+    }
+    if (this.canAfford(this.cost(o.key, o.lv)) && this.level(o.key) + 1 === o.lv) this.build(o.key);
+  }
+
+  // 主播／mod：!指定 建築名（素材夠就直接蓋，投票中也可以）
+  designate(name) {
+    const d = NV.BUILDING_DEFS.find((x) => x.name === name || x.key === name || x.name.startsWith(name));
+    if (!d) { this.scene.banner2('找不到建築：' + name); return; }
+    const next = this.level(d.key) + 1;
+    if (next > d.max) { this.scene.banner2(d.name + ' 已經是最高級（第二階段）'); return; }
+    const c = this.cost(d.key, next);
+    if (!this.canAfford(c)) { this.scene.banner2(d.name + ' 素材不夠：' + this.costText(c)); return; }
+    if (this.vote) { this.vote = null; this.nextVoteAt = this.scene.rt + NV.CONFIG.voteCooldownSec; }
+    this.build(d.key);
+  }
+
+  // ---------- 畫面 ----------
+  posOf(key) {
+    const d = this.def(key);
+    if (d.x) return { x: d.x, y: d.y, w: d.w || 150, h: d.h || 80 };
+    if (this.lots[key] === undefined) {
+      const used = new Set(Object.values(this.lots));
+      const i = NV.EMPTY_LOTS.findIndex((_, j) => !used.has(j));
+      if (i < 0) return null;
+      this.lots[key] = i;
+    }
+    const p = NV.EMPTY_LOTS[this.lots[key]];
+    return { x: p.x, y: p.y, w: 150, h: 80 };
+  }
+
+  drawAll() {
+    for (const d of NV.BUILDING_DEFS) if (this.level(d.key) > 0) this.drawBuilding(d.key);
+    this.drawLots();
+  }
+
+  drawLots() {
+    const s = this.scene, U = NV.util;
+    if (this.lotGfx) this.lotGfx.forEach((o) => o.destroy());
+    this.lotGfx = [];
+    const used = new Set(Object.values(this.lots));
+    NV.EMPTY_LOTS.forEach((p, i) => {
+      if (used.has(i)) return;
+      const g = s.add.graphics().setDepth(-45);
+      g.lineStyle(3, 0xd8c4a0, 0.6).strokeRoundedRect(p.x - 70, p.y - 38, 140, 76, 12);
+      const t = s.add.text(p.x, p.y, '空地', U.textStyle(18, '#d8c4a0')).setOrigin(0.5).setDepth(-40).setAlpha(0.7);
+      this.lotGfx.push(g, t);
+    });
+  }
+
+  drawBuilding(key) {
+    const s = this.scene, U = NV.util, d = this.def(key);
+    const p = this.posOf(key);
+    if (!p) return;
+    if (this.sprites[key]) this.sprites[key].destroy();
+    const g = s.add.graphics();
+    g.fillStyle(0x000000, 0.2).fillRoundedRect(-p.w / 2 + 6, -p.h / 2 + 8, p.w, p.h, 14);
+    g.fillStyle(d.color, 1).fillRoundedRect(-p.w / 2, -p.h / 2, p.w, p.h, 14);
+    g.lineStyle(4, 0x2a1d12, 0.8).strokeRoundedRect(-p.w / 2, -p.h / 2, p.w, p.h, 14);
+    const lv = this.level(key);
+    const name = s.add.text(0, d.max > 1 ? -8 : 0, d.name, U.textStyle(22, '#3a2818', { stroke: '#fff6e0', strokeThickness: 4 })).setOrigin(0.5);
+    const parts = [g, name];
+    if (d.max > 1) parts.push(s.add.text(0, 20, 'Lv' + lv, U.textStyle(16, '#3a2818', { stroke: '#fff6e0', strokeThickness: 3 })).setOrigin(0.5));
+    this.sprites[key] = s.add.container(p.x, p.y, parts).setDepth(-42);
+    this.drawLots();
+  }
+
+  // ---------- 存檔 ----------
+  serialize() {
+    return { storage: this.storage, levels: this.levels, lots: this.lots };
+  }
+
+  load(d) {
+    if (!d) return;
+    Object.assign(this.storage, d.storage || {});
+    Object.assign(this.levels, d.levels || {});
+    this.lots = d.lots || {};
+    for (const s of Object.values(this.sprites)) s.destroy();
+    this.sprites = {};
+    this.drawAll();
+    for (const k of Object.keys(this.levels)) this.applyEffects(k, false);
+  }
+};

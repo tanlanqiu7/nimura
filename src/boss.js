@@ -1,0 +1,303 @@
+// 泥村物語 原型：頭目召喚、集合、頭目戰
+window.NV = window.NV || {};
+
+NV.BossManager = class {
+  constructor(scene) {
+    this.scene = scene;
+    this.requests = {};        // 區號 -> Map(userId -> 實際秒)
+    this.cooldownUntil = 0;    // 實際秒
+    this.current = null;       // { def, phase, participants, arrived, gatherEnd, fight }
+  }
+
+  get active() { return this.current; }
+
+  pendingCount(zone) {
+    const m = this.requests[zone];
+    if (!m) return 0;
+    const rt = this.scene.rt, W = NV.CONFIG.bossSummonWindowSec;
+    for (const [k, t] of m) if (rt - t > W) m.delete(k);
+    return m.size;
+  }
+
+  // 為什麼不能召喚（可以就回傳 null）
+  blocker(zone, force) {
+    const z = NV.ZONES[zone - 1];
+    if (!z) return '沒有這一區';
+    if (this.scene.village.level('altar') < 1) return '要先蓋召喚祭壇';
+    if (!z.unlocked) return z.name + ' 還沒開放';
+    if (this.current) return '頭目戰進行中';
+    if (!force && this.scene.rt < this.cooldownUntil) return '頭目冷卻中（還要 ' + Math.ceil((this.cooldownUntil - this.scene.rt) / 60) + ' 分）';
+    return null;
+  }
+
+  request(sl, zone) {
+    if (!sl) return;
+    const why = this.blocker(zone);
+    if (why) { this.scene.floatText(sl.x, sl.y - 50, why, '#ffb0a0'); return; }
+    if (!this.requests[zone]) this.requests[zone] = new Map();
+    this.requests[zone].set(sl.id, this.scene.rt);
+    const n = this.pendingCount(zone);
+    const def = NV.BOSSES[zone - 1];
+    if (n >= NV.CONFIG.bossSummonNeed) this.start(zone);
+    else this.scene.banner2('👹 召喚 ' + def.short + ' 中 ' + n + '/' + NV.CONFIG.bossSummonNeed + '（1 分鐘內打 !BOSS ' + zone + '）');
+  }
+
+  // 主播／mod：!召喚 區號（不用湊人數、不看冷卻）
+  force(zone) {
+    const why = this.blocker(zone, true);
+    if (why) { this.scene.banner2('不能召喚：' + why); return; }
+    this.start(zone);
+  }
+
+  start(zone) {
+    const C = NV.CONFIG, s = this.scene;
+    const def = NV.BOSSES[zone - 1];
+    this.requests = {};
+    this.cooldownUntil = s.rt + C.bossCooldownSec;
+    const participants = new Set();
+    for (const sl of s.slimes.values()) {
+      if (s.rt - sl.lastChat <= C.bossActiveSec) participants.add(sl.id);   // 掛機的不參加
+    }
+    this.current = { def, phase: 'gather', participants, arrived: new Set(), gatherEnd: s.rt + C.bossGatherMaxSec, fight: null };
+    s.boss = this.current;
+    this.current.arrive = (sl) => this.arrive(sl);
+    s.banner2('👹 ' + def.name + ' 被召喚了！活躍的薯來姆到 ' + NV.ZONES[zone - 1].name + ' 集合！', 6);
+    for (const id of participants) {
+      const sl = s.slimes.get(id);
+      if (sl && sl.alive && sl.state !== 'spawn') { sl.leaveBattle(); sl.setState('bossGather'); }
+    }
+  }
+
+  arrive(sl) {
+    const b = this.current;
+    if (!b) return;
+    b.arrived.add(sl.id);
+    if (b.fight) b.fight.addSlime(sl);
+  }
+
+  update() {
+    const b = this.current, s = this.scene, C = NV.CONFIG;
+    if (!b) return;
+    if (b.phase === 'gather') {
+      const need = Math.max(1, Math.ceil(b.participants.size * C.bossGatherRatio));
+      if (b.arrived.size >= need || s.rt >= b.gatherEnd) this.spawn();
+    } else if (b.phase === 'fight') {
+      if (s.rt >= b.fight.endAt) b.fight.end(false);
+    }
+  }
+
+  spawn() {
+    const b = this.current, s = this.scene;
+    if (!b.arrived.size && !b.participants.size) { this.end(); return; }
+    b.phase = 'fight';
+    b.fight = new NV.BossFight(s, this, b);
+    s.battles.push(b.fight);
+    for (const id of b.arrived) {
+      const sl = s.slimes.get(id);
+      if (sl && sl.state === 'bossWait') b.fight.addSlime(sl);
+    }
+    s.banner2('👹 ' + b.def.name + ' 出現了！', 5);
+  }
+
+  // 頭目戰結束：大家回原本的區域
+  end() {
+    const b = this.current, s = this.scene;
+    if (!b) return;
+    b.phase = 'done';
+    this.current = null;
+    s.boss = null;
+    for (const id of b.participants) {
+      const sl = s.slimes.get(id);
+      if (sl && ['bossGather', 'bossWait'].includes(sl.state)) sl.goOut();
+    }
+  }
+
+  serialize() { return { cooldownLeft: Math.max(0, this.cooldownUntil - this.scene.rt) }; }
+  load(d) { if (d) this.cooldownUntil = this.scene.rt + (d.cooldownLeft || 0); }
+};
+
+NV.BossFight = class extends NV.Battle {
+  constructor(scene, mgr, b) {
+    const C = NV.CONFIG, def = b.def, z = NV.ZONES[def.zone - 1];
+    super(scene, z, null, z.arena.x, z.arena.y, def.lv);
+    this.isBoss = true;
+    this.mgr = mgr;
+    this.info = b;
+    this.def = def;
+    this.endAt = scene.rt + C.bossTimeLimitSec;
+    this.t = { a: 0, b: 0, c: 0, d: 0 };       // 招式計時（遊戲秒）
+    const n = Math.max(3, b.participants.size);
+    const base = NV.monsterStats(def.lv, { hpMul: 1, atkMul: 1 });
+    this.boss = this.addMonster({
+      kind: { name: def.name, color: def.color }, lv: def.lv, label: def.name, isBoss: true, r: 44,
+      x: z.arena.x + 60, y: z.arena.y,
+      stats: { maxHp: Math.round(base.maxHp * C.bossHpPerPlayer * n * (def.hpMul || 1)), atk: base.atk * C.bossAtkMul, atkInterval: 2.0, def: base.def },
+    });
+    this.boss.noReward = true;
+    this.fruitUsed = false;
+    this.shellUntil = 0;
+    this.enraged = false;
+  }
+
+  onJoin() {}
+
+  slotPos(i) {
+    const a = this.def ? NV.ZONES[this.def.zone - 1].arena : { x: this.x, y: this.y };
+    // 圍在頭目左側的半圓，一圈 7 隻，往外一圈圈排
+    const row = Math.floor(i / 7), k = i % 7;
+    const ang = Math.PI * (0.62 + 0.76 * (k / 6)) + (row % 2) * 0.1;
+    const r = 120 + row * 60;
+    return { x: a.x + 60 + Math.cos(ang) * r, y: a.y + Math.sin(ang) * r * 0.9 };
+  }
+
+  pickTarget() {
+    const adds = this.aliveMonsters.filter((m) => !m.isBoss);
+    return adds.length ? adds[0] : this.aliveMonsters[0];
+  }
+
+  // 頭目優先打最前排：嘲諷 > 前排職業 > 其他
+  frontline() {
+    const rank = (x) => (x.has('taunt') ? 0 : x.jobDef.front ? 1 : 2);
+    return this.members.filter((x) => !x.path.length).sort((a, b) => rank(a) - rank(b));
+  }
+
+  modifyMonsterDamage(m, dmg) {
+    if (m === this.boss && this.shellUntil > this.scene.gt) return dmg * 0.2;
+    return dmg;
+  }
+
+  shout(text) {
+    this.scene.floatText(this.boss.x, this.boss.y - 80, text, '#ffb347', 26);
+  }
+
+  updateExtra(dt) {
+    const U = NV.util, s = this.scene, now = s.gt, m = this.boss;
+    if (!m || m.hp <= 0) return;
+    const front = this.frontline();
+    if (!front.length) return;
+    for (const k in this.t) this.t[k] += dt;
+
+    // 普攻：打最前排
+    if (m.frozenUntil <= now && this.shellUntil <= now) {
+      m.timer -= dt * (this.enraged ? 1.4 : 1);
+      if (m.timer <= 0) {
+        m.timer = m.atkInterval * U.rand(0.9, 1.1);
+        s.tweens.add({ targets: m.sprite, x: m.x - 16, duration: 100, yoyo: true });
+        this.hurt(front[0], m.atk, m);
+      }
+    }
+    if (m.frozenUntil > now) return;
+
+    const all = () => this.members.filter((x) => !x.path.length);
+    switch (this.def.zone) {
+      case 1: // 艾比可
+        if (this.t.a >= 9) { this.t.a = 0; this.shout('炸蝦尾鞭！'); const f = this.frontline()[0]; if (f) this.hurt(f, m.atk * 3, m); }
+        if (this.t.b >= 25) {
+          this.t.b = 0; this.shout('萬籟蝦音♪');
+          all().forEach((x) => { x.buffs.song = { until: now + 5 }; s.floatText(x.x, x.y - 44, '♪', '#ffd0ff', 18); });
+        }
+        if (this.t.c >= 35) {
+          this.t.c = 0;
+          const src = U.pick(all());
+          if (src) {
+            this.shout('名畫降臨！');
+            this.addMonster({
+              kind: { name: src.name + '的畫', color: src.color, hpMul: 1, atkMul: 1 }, lv: this.def.lv,
+              x: m.x - 10, y: m.y + U.rand(-90, 90),
+              stats: { maxHp: Math.round(src.stats.maxHp * 1.5), atk: src.stats.atk * 0.8, def: src.stats.def, atkInterval: src.stats.atkInterval * 1.5, exp: 0, gold: 0 },
+            }).noReward = true;
+          }
+        }
+        break;
+      case 2: // 千松雷
+        if (this.shellUntil > now) m.hp = Math.min(m.maxHp, m.hp + m.maxHp * 0.01 * dt);
+        if (!this.enraged && this.t.a >= 30) { this.t.a = 0; this.shellUntil = now + 8; this.shout('膽小雷（縮殼）'); }
+        if (this.t.b >= 20) {
+          this.t.b = 0; this.shout('蝸雷亂吼！');
+          all().forEach((x) => { this.hurt(x, m.atk * 0.6, m); x.buffs.stun = { until: now + 2 }; });
+        }
+        if (!this.enraged && m.hp / m.maxHp < 0.25) { this.enraged = true; this.shellUntil = 0; this.shout('狂暴小雷！！'); }
+        if (this.enraged) {
+          if (this.t.c >= 3) {
+            this.t.c = 0;
+            U.shuffle(all()).slice(0, 2).forEach((x) => this.hurt(x, m.atk * 1.0, m));
+            const a = this.zone.arena;
+            m.x = a.x + U.rand(0, 120); m.y = a.y + U.rand(-90, 90);
+            s.tweens.add({ targets: m.sprite, x: m.x, y: m.y, duration: 800 });
+          }
+        }
+        break;
+      case 3: // 皮卡卡
+        if (this.t.a >= 12) {
+          this.t.a = 0; this.shout('雷霆審判！');
+          U.shuffle(all()).slice(0, 3).forEach((x) => this.hurt(x, m.atk * 2, m));
+        }
+        if (this.t.b >= 30) { this.t.b = 0; this.rollDice(); }
+        if (!this.fruitUsed && m.hp / m.maxHp <= 0.2) {
+          this.fruitUsed = true; m.hp = m.maxHp * 0.8; this.shout('祖傳果實！'); this.rollDice();
+        }
+        break;
+    }
+  }
+
+  rollDice() {
+    const U = NV.util, s = this.scene, now = s.gt, m = this.boss;
+    const n = U.randInt(1, 6);
+    const all = this.members;
+    const text = ['', '全體攻擊 +30%', '全體回 30% 血', '頭目暈 5 秒', '全體受傷 +30%', '清掉我方 buff', '召喚 2 隻神聖鼠人'][n];
+    this.shout('🎲 ' + n + '：' + text);
+    if (n === 1) all.forEach((x) => { x.buffs.diceAtk = { until: now + 15 }; });
+    if (n === 2) all.forEach((x) => x.heal(x.stats.maxHp * 0.3));
+    if (n === 3) m.frozenUntil = now + 5;
+    if (n === 4) all.forEach((x) => { x.buffs.diceHurt = { until: now + 15 }; });
+    if (n === 5) all.forEach((x) => { for (const k of ['shield', 'regen', 'arrowRain', 'clone', 'diceAtk', 'invuln']) delete x.buffs[k]; x.shield = 0; });
+    if (n === 6) {
+      const band = NV.ZONES[2].bands[2];
+      for (let i = 0; i < 2; i++) this.addMonster({ kind: band.monster, lv: U.randInt(band.lv[0], band.lv[1]), x: m.x - 20, y: m.y + (i ? 80 : -80) });
+    }
+  }
+
+  killMonster(m, killer) {
+    super.killMonster(m, killer);
+    if (m === this.boss) this.end(true);
+  }
+
+  // 人都倒光也不結束，等復活回來；只有打倒或時間到才結束（由 end() 處理）
+  finish() {}
+
+  end(won) {
+    if (this.done) return;
+    this.done = true;
+    const s = this.scene, C = NV.CONFIG, def = this.def;
+    for (const m of this.monsters) {
+      if (m.hp > 0 || m === this.boss) s.tweens.add({ targets: m.sprite, alpha: 0, duration: 800, onComplete: () => m.sprite.destroy() });
+    }
+    const fighters = [...this.stat.keys()].filter((sl) => s.slimes.get(sl.id) === sl);
+    const top = (k) => fighters.slice().sort((a, b) => this.st(b)[k] - this.st(a)[k]).filter((x) => this.st(x)[k] > 0).slice(0, 3);
+    const boards = { dmg: top('dmg'), tank: top('tank'), heal: top('heal') };
+    const mvp = fighters.slice().sort((a, b) => this.contribOf(b) - this.contribOf(a))[0];
+    const result = { won, def, boards, mvp, stat: this.stat, n: fighters.length };
+    if (won) {
+      const altar = s.village.level('altar');
+      const gold = C.incomePerMin(def.lv) * C.bossGoldMinutes * (1 + C.altarGoldPerLevel * Math.max(0, altar - 1));
+      const exp = C.expPerMin(def.lv) * C.bossExpMinutes;
+      const topSet = new Set([...boards.dmg, ...boards.tank, ...boards.heal]);
+      for (const sl of fighters) {
+        const isTop = topSet.has(sl);
+        sl.gold += Math.round(gold * (isTop ? 1 + C.bossTopBonus : 1));
+        sl.gainExp(exp * sl.stats.expMul);
+        s.village.addMaterial(def.material, isTop ? 2 : 1, sl);
+      }
+      result.gold = Math.round(gold);
+      s.banner2('🎉 打倒了 ' + def.name + '！', 6);
+    } else {
+      s.banner2(def.name + ' 離開了…（時間到）', 6);
+    }
+    for (const sl of this.slimes) { sl.battle = null; sl.hpBar.clear(); sl.shield = 0; }
+    this.slimes = [];
+    this.mgr.end();
+    // 還在場上的人回原本的區域
+    for (const sl of fighters) if (sl.state === 'fighting' && !sl.battle) sl.goOut();
+    s.showBossResult(result);
+  }
+};
