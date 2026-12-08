@@ -20,10 +20,11 @@ NV.Slime = class {
     this.matGiven = data.matGiven || 0;
     this.bossDmg = data.bossDmg || 0;
     if (this.zone > 1 && !NV.ZONES[this.zone - 1].unlocked) this.zone = 1;
-    this.mode = 'hunt';          // hunt | train
+    this.mode = data.mode === 'train' ? 'train' : 'hunt';   // hunt | train
     this.follow = null;          // 跟隨對象的 userId
     this.buffs = {};             // key -> { until, v }
     this.cds = {};               // 技能冷卻：key -> 可再施放的遊戲時間
+    this.initPerks(data);        // 天賦、寶物、需求值（perks.js）
     this.recalcStats();
     this.hp = this.stats.maxHp;
     this.shield = 0;
@@ -37,8 +38,10 @@ NV.Slime = class {
     const b = NV.BUILDING_DEFS.find((x) => x.key === 'temple');
     this.x = b.x + U.rand(-60, 60);
     this.y = b.y + 45 + U.rand(10, 30);
-    this.color = NV.SLIME_COLORS[U.hash(this.id) % NV.SLIME_COLORS.length];
+    this.baseColor = NV.SLIME_COLORS[U.hash(this.id) % NV.SLIME_COLORS.length];
+    this.color = this.baseColor;
     this.buildSprite();
+    if (this.skin >= 0) this.setSkin(this.skin, true);
     this.setState('spawn');
   }
 
@@ -46,15 +49,20 @@ NV.Slime = class {
     const s = this.scene, U = NV.util;
     this.body = s.add.container(this.x, this.y).setDepth(this.y);
     // 佔位圖：圓滾滾的泥巴薯
-    const g = s.add.graphics();
-    g.fillStyle(0x000000, 0.18).fillEllipse(0, 14, 38, 10);
-    g.fillStyle(this.color, 1).fillEllipse(0, 0, 40, 32);
-    g.fillStyle(0xffffff, 0.25).fillEllipse(-8, -8, 14, 8);
-    g.fillStyle(0x2a1d12, 1).fillCircle(-7, -1, 3).fillCircle(7, -1, 3);
-    this.gfx = s.add.container(0, 0, [g]);
+    this.bodyG = s.add.graphics();
+    this.deco = s.add.text(0, -20, '', U.textStyle(16)).setOrigin(0.5);
+    this.gfx = s.add.container(0, 0, [this.bodyG, this.deco]);
+    this.drawBody();
     this.body.add(this.gfx);
+    // 排行榜：前 3 名的名牌框、第一名的稱號
+    this.frame = s.add.graphics();
+    this.body.add(this.frame);
     this.label = s.add.text(0, -36, '', U.textStyle(15)).setOrigin(0.5, 1);
     this.body.add(this.label);
+    this.titleText = s.add.text(0, -58, '', U.textStyle(15, '#ffe066')).setOrigin(0.5, 1);
+    this.body.add(this.titleText);
+    this.needIcon = s.add.text(-24, -26, '', U.textStyle(16)).setOrigin(0.5);
+    this.body.add(this.needIcon);
     this.hpBar = s.add.graphics();
     this.body.add(this.hpBar);
     this.icon = s.add.text(22, -26, '', U.textStyle(18)).setOrigin(0.5);
@@ -66,13 +74,53 @@ NV.Slime = class {
     });
   }
 
+  drawBody() {
+    const g = this.bodyG;
+    g.clear();
+    g.fillStyle(0x000000, 0.18).fillEllipse(0, 14, 38, 10);
+    g.fillStyle(this.color, 1).fillEllipse(0, 0, 40, 32);
+    g.fillStyle(0xffffff, 0.25).fillEllipse(-8, -8, 14, 8);
+    g.fillStyle(0x2a1d12, 1).fillCircle(-7, -1, 3).fillCircle(7, -1, 3);
+  }
+
+  // 造型（扭蛋抽到的，跨場保留）。-1＝原本的樣子
+  setSkin(i, quiet) {
+    const sk = NV.GACHA.skins[i];
+    this.skin = sk ? i : -1;
+    this.color = sk ? sk.color : this.baseColor;
+    this.deco.setText(sk ? sk.deco : '');
+    this.drawBody();
+    if (!quiet) this.scene.floatText(this.x, this.y - 50, sk ? '換上 ' + sk.name : '換回原本的樣子', '#fff3b0');
+  }
+
   updateLabel() {
     const j = NV.JOBS[this.job];
     this.label.setText((j.icon ? j.icon + ' ' : '') + 'Lv' + this.level + ' ' + this.name);
+    this.drawFrame();
+  }
+
+  // 排行榜名次：title＝第一名稱號，rank＝三榜最好名次（1 金框、2 銀框、3 銅框）
+  setRank(title, rank) {
+    if (this.rankTitle === title && this.rank === rank) return;
+    this.rankTitle = title; this.rank = rank;
+    this.titleText.setText(title ? '「' + title + '」' : '');
+    this.drawFrame();
+  }
+
+  drawFrame() {
+    if (!this.frame) return;
+    this.frame.clear();
+    const c = { 1: 0xffd34a, 2: 0xd8e0e8, 3: 0xd08a4a }[this.rank];
+    if (!c) return;
+    const w = this.label.width + 14, h = this.label.height + 4;
+    this.frame.fillStyle(0x2a1d12, 0.55).fillRoundedRect(-w / 2, -36 - h + 1, w, h, 8);
+    this.frame.lineStyle(3, c, 1).strokeRoundedRect(-w / 2, -36 - h + 1, w, h, 8);
   }
 
   // ---------- 能力值 ----------
   get jobDef() { return NV.JOBS[this.job]; }
+  // 這趟實際要去的區（路痴可能走錯）
+  get huntZone() { return this.wrongZone && NV.ZONES[this.wrongZone - 1].unlocked ? this.wrongZone : this.zone; }
 
   // 目前可用的技能（1 轉職業的技能 + 2 轉職業的技能，依等級）
   get skills() {
@@ -110,6 +158,20 @@ NV.Slime = class {
       st.dodge += E.shoesDodge(this.equip.shoes);
     }
     if (w.defAdd) st.def *= 1 + w.defAdd;
+    // 天賦、寶物收藏、配戴的固定效果
+    const pm = this.staticMods();
+    st.maxHp *= 1 + pm.hp + pm.all;
+    st.atk *= 1 + pm.atk + pm.all;
+    st.def *= 1 + pm.def + pm.all;
+    st.atkInterval /= Math.max(0.3, 1 + pm.spd);
+    st.moveSpeed *= Math.max(0.3, 1 + pm.move);
+    st.dodge += pm.dodge;
+    st.crit += pm.crit;
+    st.critDmg += pm.critDmg;
+    st.expMul += pm.exp;
+    st.goldMul = 1 + pm.gold;
+    st.dropMul = 1 + pm.drop;
+    st.potionMax = NV.CONFIG.potionSlots + pm.potion;
     // 被動技能
     this.job && this.skills.forEach((s) => {
       if (s.key === 'taunt') st.maxHp *= 1.15;
@@ -118,6 +180,7 @@ NV.Slime = class {
       if (s.key === 'wise') st.expMul += 0.1;
       if (s.key === 'gale') { st.moveSpeed *= 1.2; st.dodge += 0.15; }
     });
+    st.dodge = Math.min(C.maxDodge, st.dodge);
     st.crit = Math.min(C.maxCrit, st.crit);
     st.critDmg = Math.min(C.maxCritDmg, st.critDmg);
     const ratio = this.stats ? this.hp / this.stats.maxHp : 1;
@@ -145,7 +208,7 @@ NV.Slime = class {
         this.scene.tweens.add({ targets: this.gfx, scale: 1, duration: 500, ease: 'Back.easeOut' });
         break;
       case 'toZone': {
-        const z = NV.ZONES[this.zone - 1];
+        const z = NV.ZONES[this.huntZone - 1];
         this.path = this.exitPath();
         if (this.scene.zoneAt(this) !== z.id) this.path.push({ x: z.gate.x, y: z.gate.y + U.rand(-20, 20) });
         this.path.push(this.scene.huntPoint(this));
@@ -188,6 +251,14 @@ NV.Slime = class {
       case 'bossWait':
         this.icon.setText('🚩');
         break;
+      case 'toEvent': {
+        // 倉庫小偷：全體回村防守
+        const f = this.eventFight;
+        this.path = this.exitPath();
+        this.path.push({ x: f.x - 60 + U.rand(-60, 30), y: f.y + U.rand(-70, 70) });
+        this.icon.setText('❗');
+        break;
+      }
       case 'ghost':
         this.timer = C.ghostWaitSec;
         this.body.setAlpha(0.45);
@@ -203,7 +274,7 @@ NV.Slime = class {
         break;
       }
       case 'reviving':
-        this.timer = C.reviveSec;
+        this.timer = this.reviveTime();
         this.body.setAlpha(0.45);
         break;
     }
@@ -230,6 +301,14 @@ NV.Slime = class {
     // 跟隨：跟著對方換區
     const f = this.follow && this.scene.slimes.get(this.follow);
     if (f && NV.ZONES[f.zone - 1].unlocked) this.zone = f.zone;
+    this.wrongZone = 0;
+    if (this.mode !== 'train' && this.hasT('lost') && !this.wears(13) && Math.random() < 0.2) {
+      const other = NV.ZONES.filter((z) => z.unlocked && z.id !== this.zone);
+      if (other.length) {
+        this.wrongZone = NV.util.pick(other).id;
+        this.scene.floatText(this.x, this.y - 50, '走錯路了…', '#ffb0a0');
+      }
+    }
     this.setState(this.mode === 'train' ? 'toTraining' : 'toZone');
   }
 
@@ -243,7 +322,7 @@ NV.Slime = class {
     if (!this.path.length) return true;
     const p = this.path[0];
     const d = NV.util.dist(this, p);
-    const step = this.stats.moveSpeed * speedMul * dt;
+    const step = this.stats.moveSpeed * speedMul * this.moveMul() * dt;
     if (d <= step) {
       this.x = p.x; this.y = p.y;
       if (p.heal) { this.hp = this.stats.maxHp; }
@@ -259,7 +338,7 @@ NV.Slime = class {
   update(dt) {
     const C = NV.CONFIG;
     const realDt = dt / C.gameSpeed;   // 計時類用實際秒數
-    const moving = ['toZone', 'hunting', 'toVillage', 'toTraining', 'ghostFloat', 'bossGather'].includes(this.state)
+    const moving = ['toZone', 'hunting', 'toVillage', 'toTraining', 'ghostFloat', 'bossGather', 'toEvent'].includes(this.state)
       || (this.state === 'fighting' && this.path.length > 0);
     if (moving && !this.bounce.isPlaying()) this.bounce.resume();
     if (!moving && this.bounce.isPlaying()) { this.bounce.pause(); this.gfx.setScale(1, 1); }
@@ -270,9 +349,10 @@ NV.Slime = class {
         if (this.timer <= 0) this.goOut();
         break;
       case 'toZone':
-        if (this.moveAlong(dt)) this.setState('hunting');
+        if (this.moveAlong(dt)) { this.enterZoneAt = this.scene.rt; this.setState('hunting'); }
         break;
       case 'hunting': {
+        if (this.needsReturn()) { this.setState('toVillage'); break; }
         // 路上看到附近有人在打就加入（有跟隨對象就優先加入對方那場）
         const near = this.scene.findBattleNear(this);
         if (near) { near.addSlime(this); break; }
@@ -283,12 +363,10 @@ NV.Slime = class {
         if (this.path.length) this.moveAlong(dt, 1.4);
         break;
       case 'toVillage':
-        if (this.moveAlong(dt)) this.setState('resting');
+        if (this.moveAlong(dt)) { this.villageVisit(); this.setState('resting'); }
         break;
       case 'resting': {
-        const innLv = this.scene.village.level('inn');
-        const mul = 1 + C.innHealPerLevel * Math.max(0, innLv - 1);
-        this.hp = Math.min(this.stats.maxHp, this.hp + this.stats.maxHp * C.innHealPerSec * mul * realDt);
+        this.hp = Math.min(this.stats.maxHp, this.hp + this.stats.maxHp * C.innHealPerSec * this.restMul() * realDt);
         if (this.hp >= this.stats.maxHp) this.goOut();
         break;
       }
@@ -296,16 +374,24 @@ NV.Slime = class {
         if (this.moveAlong(dt)) this.setState('training');
         break;
       case 'training': {
-        const tLv = this.scene.village.level('training');
-        const mul = (1 + C.trainingExpPerLevel * Math.max(0, tLv - 1)) * this.stats.expMul;
+        // 掛機經驗＝正常打怪的 30～60%（訓練場等級），潛水者 +50%
+        const tLv = Math.max(1, this.scene.village.level('training'));
+        const mul = NV.BUILD_FX.training.exp[tLv] * (this.hasT('lurker') ? 1.5 : 1) * this.expMulNow();
         this.hp = Math.min(this.stats.maxHp, this.hp + this.stats.maxHp * 0.05 * dt);
-        this.gainExp(C.trainExpPerSec(this.level) * dt * mul * this.scene.catchUpMul(this));
+        this.gainExp(C.expPerMin(this.level) / 60 * realDt * mul * this.scene.catchUpMul(this));
         break;
       }
       case 'bossGather':
         if (this.moveAlong(dt)) {
           this.setState('bossWait');
           this.scene.boss && this.scene.boss.arrive(this);
+        }
+        break;
+      case 'toEvent':
+        if (this.moveAlong(dt)) {
+          const f = this.eventFight;
+          this.eventFight = null;
+          if (f && !f.done) f.addSlime(this); else this.goOut();
         }
         break;
       case 'ghost':
@@ -322,6 +408,7 @@ NV.Slime = class {
         break;
     }
 
+    this.updateNeeds(realDt);
     this.body.setPosition(this.x, this.y).setDepth(this.y);
     if (this.state === 'fighting') this.drawHp();
   }
@@ -361,6 +448,13 @@ NV.Slime = class {
         this.scene.floatText(this.x, this.y - 50, '不滅！', '#ffe066', 20);
         return dmg;
       }
+      // 紅寶石護符：每趟出門 25% 原地復活一次
+      if (this.wears(1) && !this.rubyUsed && Math.random() < 0.25) {
+        this.rubyUsed = true;
+        this.hp = this.stats.maxHp * 0.5;
+        this.scene.floatText(this.x, this.y - 50, '紅寶石護符！', '#ff8a9a', 20);
+        return dmg;
+      }
       this.hp = 0;
       this.shield = 0;
       this.leaveBattle();
@@ -389,6 +483,7 @@ NV.Slime = class {
     }
     if (up) {
       this.recalcStats();
+      if (this.wears(8)) { this.hp = this.stats.maxHp; this.setRbuff('record', 300); }
       this.updateLabel();
       this.scene.floatText(this.x, this.y - 56, 'LEVEL UP!', '#ffe066', 22);
       this.scene.log(this.name + ' 升到 Lv' + this.level + '！');
@@ -406,7 +501,9 @@ NV.Slime = class {
   serialize() {
     return { id: this.id, name: this.name, level: this.level, exp: this.exp,
       gold: this.gold, kills: this.kills, zone: this.zone, job: this.job, equip: this.equip,
-      matGiven: this.matGiven, bossDmg: this.bossDmg };
+      matGiven: this.matGiven, bossDmg: this.bossDmg,
+      talents: this.talents, treasures: this.treasures, relic: this.relic, food: Math.round(this.food), mood: Math.round(this.mood),
+      potions: this.potions, ticket: this.ticket, pity: this.pity, skin: this.skin, mode: this.sulk ? this.modeBeforeSulk : this.mode };
   }
 
   destroy() {

@@ -58,22 +58,22 @@ NV.ZONES = [
   },
 ];
 
-// 村莊建築。start＝開局等級（0＝要投票蓋）；max＝第二階段可升到幾級；
-// vote＝第二階段會不會進投票池（效果屬第三階段的先不進，免得浪費素材）；boss＝4 級要的頭目素材
+// 村莊建築。start＝開局等級（0＝要投票蓋）；max＝最高幾級；vote＝會不會進投票池；boss＝4 級要的頭目素材
+// 各級效果在 data3.js 的 NV.BUILD_FX
 NV.BUILDING_DEFS = [
-  { key: 'temple',     name: '神殿',     start: 1, max: 1, vote: false, color: 0xf2ead8, x: 960,  y: 110, w: 190, h: 90 },
+  { key: 'temple',     name: '神殿',     start: 1, max: 4, vote: true,  color: 0xf2ead8, x: 960,  y: 110, w: 190, h: 90, boss: 'dice' },
   { key: 'inn',        name: '旅店',     start: 1, max: 4, vote: true,  color: 0xd9a66b, x: 790,  y: 225, boss: 'batter' },
-  { key: 'food',       name: '小吃攤',   start: 1, max: 1, vote: false, color: 0xe7b85c, x: 1130, y: 225 },
-  { key: 'potion',     name: '藥水鋪',   start: 1, max: 1, vote: false, color: 0x9bc7d8, x: 790,  y: 340 },
+  { key: 'food',       name: '小吃攤',   start: 1, max: 4, vote: true,  color: 0xe7b85c, x: 1130, y: 225, boss: 'batter' },
+  { key: 'potion',     name: '藥水鋪',   start: 1, max: 4, vote: true,  color: 0x9bc7d8, x: 790,  y: 340, boss: 'shell' },
   { key: 'smithy',     name: '鍛造屋',   start: 1, max: 4, vote: true,  color: 0xa7a7a7, x: 1130, y: 340, boss: 'shell' },
   { key: 'training',   name: '訓練場',   start: 1, max: 4, vote: true,  color: 0xc9b48a, x: 960,  y: 570, w: 190, boss: 'batter' },
   { key: 'watchtower', name: '瞭望塔',   start: 0, max: 2, vote: true,  color: 0xb7c9a8, discount1: 0.7 },
   { key: 'altar',      name: '召喚祭壇', start: 0, max: 4, vote: true,  color: 0xc98a8a, boss: 'dice' },
   { key: 'guild',      name: '公會',     start: 0, max: 1, vote: true,  color: 0x8fa8d0 },
-  { key: 'fortune',    name: '占卜屋',   start: 0, max: 1, vote: false, color: 0xb59ad0 },
-  { key: 'onsen',      name: '泥巴溫泉', start: 0, max: 1, vote: false, color: 0x9a7a5a },
-  { key: 'museum',     name: '寶物陳列館', start: 0, max: 1, vote: false, color: 0xe0c070 },
-  { key: 'gacha',      name: '扭蛋屋',   start: 0, max: 1, vote: false, color: 0xf0a0c0 },
+  { key: 'fortune',    name: '占卜屋',   start: 0, max: 4, vote: true,  color: 0xb59ad0, boss: 'dice' },
+  { key: 'onsen',      name: '泥巴溫泉', start: 0, max: 4, vote: true,  color: 0x9a7a5a, boss: 'shell' },
+  { key: 'museum',     name: '寶物陳列館', start: 0, max: 4, vote: true,  color: 0xe0c070, boss: 'dice' },
+  { key: 'gacha',      name: '扭蛋屋',   start: 0, max: 4, vote: true,  color: 0xf0a0c0, boss: 'batter' },
 ];
 
 // 投票建築的空地（依蓋好的順序填入）
@@ -151,6 +151,10 @@ NV.CHEATSHEET = [
   '!BOSS 區號　3 人召喚頭目',
   '!蓋 1/2　建築投票',
   '!我　狀態　!排行　排行榜',
+  '!寶 編號　戴寶物（!我 看收藏）',
+  '!洗　占卜屋洗天賦',
+  '!抽　扭蛋屋扭蛋',
+  '常在聊天室講話，薯來姆心情好打得更猛',
 ];
 
 NV.SLIME_COLORS = [

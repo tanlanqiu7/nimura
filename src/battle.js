@@ -54,7 +54,9 @@ NV.Battle = class {
     this.undyingUsed = new Set();
     this.done = false;
     if (band) {
-      const n = U.randInt(1, 2);   // 先 1～2 隻，有人加入再加怪
+      // 先 1～2 隻，有人加入再加怪；怪物潮的區域加倍
+      const surge = scene.events && scene.events.zoneOf('surge') === zone.id;
+      const n = surge ? U.randInt(2, 4) : U.randInt(1, 2);
       for (let i = 0; i < n; i++) this.addMonster();
     }
   }
@@ -98,7 +100,7 @@ NV.Battle = class {
 
   get aliveMonsters() { return this.monsters.filter((m) => m.hp > 0); }
 
-  get full() { return this.slimes.length >= NV.CONFIG.maxSlimesPerBattle; }
+  get full() { return this.slimes.length >= (this.maxSlimes || NV.CONFIG.maxSlimesPerBattle); }
 
   get members() { return this.slimes.filter((x) => x.state === 'fighting'); }
 
@@ -139,8 +141,8 @@ NV.Battle = class {
   }
 
   // ---------- 傷害計算 ----------
-  effAtk(sl) {
-    let a = sl.stats.atk;
+  effAtk(sl, m) {
+    let a = sl.stats.atk * sl.dynAtk(this, m);
     if (sl.has('lastStand')) a *= 1 + NV.SKILL_FX.lastStand.max * (1 - sl.hp / sl.stats.maxHp);
     if (sl.buff('diceAtk')) a *= 1.3;
     return a;
@@ -149,21 +151,32 @@ NV.Battle = class {
   atkInterval(sl) {
     let t = sl.stats.atkInterval;
     if (sl.buff('song')) t /= 0.7;
-    return t;
+    return t / sl.atkSpdMul();
   }
 
   // 薯來姆打怪：mult＝攻擊倍率；opts.crit 強制暴擊；opts.skill 是否技能
   hit(sl, m, mult, opts = {}) {
     if (!m || m.hp <= 0) return 0;
     const U = NV.util, s = this.scene;
-    let dmg = this.effAtk(sl) * mult * U.rand(0.9, 1.1) - m.def * 0.5;
+    // 命中（近視、濃霧）
+    if (Math.random() > sl.hitChance()) { s.floatText(m.x, m.y - 20, 'Miss', '#c8c8c8', 14); return 0; }
+    let dmg = this.effAtk(sl, m) * mult * U.rand(0.9, 1.1) - m.def * 0.5;
     const crit = opts.crit || Math.random() < sl.stats.crit;
     if (crit) dmg *= sl.stats.critDmg;
     if (m.marks) dmg *= 1 + NV.SKILL_FX.mark.per * m.marks;
-    if (sl.has('ambush') && !m.hitBy.has(sl)) dmg *= NV.SKILL_FX.ambush.mul;
+    const first = !m.hitBy.has(sl);
+    if (sl.has('ambush') && first) dmg *= NV.SKILL_FX.ambush.mul;
+    if (sl.wears(19) && first) dmg *= 1.5;                         // 怪物課本
+    if (opts.skill && sl.hasT('bookworm') && sl.line() === 'scholar') dmg *= 1.2;
     if (sl.buff('clone')) dmg *= 2;
+    if (sl.wears(23)) {                                             // 豪賭領巾
+      const r = Math.random();
+      if (r < 0.10) { s.floatText(m.x, m.y - 20, '落空', '#c8c8c8', 14); return 0; }
+      if (r < 0.25) dmg *= 2;
+    }
     dmg = this.modifyMonsterDamage(m, dmg);
     dmg = Math.max(1, Math.round(dmg));
+    if (m.golden) dmg = this.goldenHit(sl, m);
     m.hitBy.add(sl);
     m.hp -= dmg;
     this.st(sl).dmg += dmg;
@@ -176,21 +189,28 @@ NV.Battle = class {
 
   modifyMonsterDamage(m, dmg) { return dmg; }
 
+  goldenHit() { return 1; }
+
   // 怪物打薯來姆
   hurt(sl, raw, m) {
     const U = NV.util, s = this.scene, FX = NV.SKILL_FX;
     if (sl.state !== 'fighting') return 0;
     if (Math.random() < sl.stats.dodge) { s.floatText(sl.x, sl.y - 24, '閃避', '#bfe6ff', 14); return 0; }
-    let def = sl.stats.def;
+    if (sl.wears(22) && Math.random() < 0.1) { s.floatText(sl.x, sl.y - 24, '免疫', '#bfe6ff', 14); return 0; }
+    let def = sl.stats.def * sl.dynDef();
     const aura = this.auraBonus(sl);
     if (aura) def *= 1 + aura;
     let dmg = raw * U.rand(0.9, 1.1) - def * 0.5;
     if (sl.buff('shield')) dmg *= 1 - FX.shield.reduce;
     if (sl.buff('diceHurt')) dmg *= 1.3;
+    dmg *= sl.dynHurt();
     dmg = Math.max(1, Math.round(dmg));
     this.st(sl).tank += dmg;
     s.floatText(sl.x, sl.y - 20, dmg, '#ff8a7a', 15);
     sl.takeDamage(dmg);
+    if (sl.state !== 'fighting') return dmg;
+    sl.maybeDrink();
+    if (m && m.hp > 0 && sl.wears(10) && Math.random() < 0.1) this.hit(sl, m, 1);   // 閃亮蝦殼反擊
     // 聖盾期間被打就反擊
     if (m && m.hp > 0 && sl.has('holyShield') && sl.buff('regen') && sl.state === 'fighting') {
       this.hitFlat(sl, m, sl.stats.def * FX.holyShield.counter);
@@ -240,6 +260,7 @@ NV.Battle = class {
       if (!this.aliveMonsters.length) return;
       if (!this.cast(sl, sk.key)) continue;
       sl.cds[sk.key] = now + sk.cd;
+      if (sl.wears(16)) sl.buffs.lamp = { until: now + 5 };          // 雷火冥燈
       this.scene.floatText(sl.x, sl.y - 48, sk.name, '#ffd0ff', 15);
       if (sl.has('resonance') && Math.random() < NV.SKILL_FX.resonance.chance) {
         this.cast(sl, sk.key);
@@ -295,7 +316,7 @@ NV.Battle = class {
       case 'heal': {
         const dm = FX.heal.dmgMul * (solo ? FX.heal.soloDmg : 1);
         this.aliveMonsters.forEach((m) => this.hit(sl, m, dm, { skill: 1 }));
-        this.members.forEach((x) => this.healSlime(sl, x, this.effAtk(sl) * FX.heal.healMul));
+        this.members.forEach((x) => this.healSlime(sl, x, sl.stats.atk * FX.heal.healMul));
         return true;
       }
       case 'holyLight': {
@@ -388,11 +409,16 @@ NV.Battle = class {
       s.tweens.add({ targets: sl.gfx, x: 10, duration: 80, yoyo: true });
       this.hit(sl, target, 1);
       this.quickShot(sl);
+      if (sl.wears(14) && Math.random() < 0.1) {                    // 燈籠果
+        if (!sl.buff('lantern')) sl.lanterns = 0;
+        sl.lanterns = Math.min(6, sl.lanterns + 1);
+        sl.buffs.lantern = { until: now + 15 };
+      }
     }
 
     // 怪物攻擊（承傷也算貢獻）
     for (const m of this.aliveMonsters) {
-      if (m.isBoss) continue;
+      if (m.isBoss || m.passive) continue;
       const alive = ready.filter((x) => x.state === 'fighting');
       if (!alive.length) break;
       if (m.frozenUntil > now) continue;
@@ -431,18 +457,40 @@ NV.Battle = class {
       const share = this.expShare(sl, members);
       const low = sl.level - m.lv - (C.lowLevelExpFrom - 1);
       const lowMul = low > 0 ? Math.max(C.lowLevelExpMin, 1 - C.lowLevelExpStep * low) : 1;
-      sl.gainExp(m.exp * bonus * share * lowMul * sl.stats.expMul * s.catchUpMul(sl));
-      sl.gold += Math.round(m.gold * U.rand(0.8, 1.2));
+      const exp = m.exp * bonus * share * lowMul * sl.expMulNow() * s.catchUpMul(sl);
+      const gold = Math.round(m.gold * U.rand(0.8, 1.2) * sl.goldMulNow());
+      sl.gainExp(exp);
+      sl.gold += gold;
       sl.kills++;
       if (sl.has('greed') && Math.random() < NV.SKILL_FX.greed.chance) {
         if (Math.random() < 0.5) sl.gold += m.gold; else s.village.addMaterial(this.zone.material, 1, sl);
       }
+      // 金色卷軸／羽毛筆：同區最低等的薯來姆也分到一點
+      if (sl.wears(2) || sl.wears(3)) {
+        const low = s.lowestInZone(this.zone.id, sl);
+        if (low) { if (sl.wears(2)) low.gainExp(exp * 0.3); else low.gold += Math.round(gold * 0.3); }
+      }
+      this.rollTreasure(sl);
     }
-    // 素材：30% 掉 1 個該區素材，記在最後一擊的人
+    // 素材：掉 1 個該區素材，記在最後一擊的人（熱浪 +50%）
     const who = killer && members.includes(killer) ? killer : U.pick(members);
-    if (Math.random() < C.materialDropRate) s.village.addMaterial(this.zone.material, 1, who);
+    if (!who || m.noMat) return;
+    const heat = s.events && s.events.active('heat') ? 1.5 : 1;
+    if (Math.random() < C.materialDropRate * heat) s.village.addMaterial(this.zone.material, 1, who);
     for (let z = 1; z < this.zone.id; z++) {
-      if (Math.random() < C.lowerMaterialRate) s.village.addMaterial(NV.ZONES[z - 1].material, 1, who);
+      if (Math.random() < C.lowerMaterialRate * heat) s.village.addMaterial(NV.ZONES[z - 1].material, 1, who);
+    }
+  }
+
+  // 寶物掉落：每隻怪對每個參戰者各擲一次（該區寶物、不限區寶物）
+  rollTreasure(sl) {
+    const C = NV.CONFIG, z = this.zone.id;
+    if (!z) return;
+    const mul = sl.dropMulNow();
+    if (Math.random() < C.treasureZoneRate[z - 1] * mul) {
+      sl.giveTreasure(NV.util.pick(NV.TREASURES.filter((t) => t.src === z)).id);
+    } else if (Math.random() < C.treasureAnyRate[z - 1] * mul) {
+      sl.giveTreasure(NV.util.pick(NV.TREASURES.filter((t) => t.src === 'any')).id);
     }
   }
 
@@ -454,7 +502,7 @@ NV.Battle = class {
       sl.hpBar.clear();
       sl.shield = 0;
       if (sl.state !== 'fighting') continue;
-      if (sl.hp / sl.stats.maxHp < C.returnHpRatio) sl.setState('toVillage');
+      if (sl.hp / sl.stats.maxHp < C.returnHpRatio || sl.needsReturn()) sl.setState('toVillage');
       else if (sl.mode === 'train') sl.setState('toTraining');
       else if (this.scene.boss && this.scene.boss.participants.has(sl.id) && this.scene.boss.phase !== 'done') sl.goOut();
       else sl.setState('hunting');

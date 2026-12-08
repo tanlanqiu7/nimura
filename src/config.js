@@ -23,11 +23,11 @@ NV.CONFIG = {
   // 升級所需經驗（Lv1→2 起算，共 49 格）。用 tools/calibrate.py 跑整局模擬反推（6 隻、含轉職/裝備/換區/頭目）：
   // Lv5 約 20 分、Lv10 約 1.4 小時、Lv20 約 5 小時、Lv32 約 14 小時、Lv50 約 25 小時。
   expTable: [
-    110, 220, 430, 810, 1220, 1550, 1870, 2340, 2930, 3630,
-    4650, 5800, 6910, 8010, 8810, 9350, 9880, 11550, 14220, 18590,
-    23880, 28860, 31610, 32300, 32300, 32300, 32450, 34050, 37150, 40160,
-    42450, 43690, 44870, 45310, 45310, 45310, 45310, 45310, 45830, 46340,
-    47480, 48420, 49370, 50060, 51180, 52770, 54560, 55610, 56170,
+    100, 200, 450, 910, 1380, 1800, 2250, 3170, 4130, 5720,
+    7070, 9970, 10540, 10890, 10140, 15400, 13070, 14840, 21390, 29150,
+    31360, 44090, 53150, 56150, 62800, 69770, 63370, 81390, 80980, 90170,
+    90910, 105410, 95810, 99070, 108330, 101810, 115540, 102200, 104830, 117040,
+    140830, 122730, 106030, 167030, 109560, 113700, 127600, 169560, 109000,
   ],
   expToNext: (lv) => NV.CONFIG.expTable[lv - 1] || Infinity,
   baseStats: (lv) => ({
@@ -62,11 +62,37 @@ NV.CONFIG = {
   ghostWaitSec: 10,            // 原地等聖光
   reviveSec: 150,              // 回神殿後 2～3 分鐘復活
 
-  // 回村休息
+  // 回村休息（旅店各級加速在 data3.js 的 BUILD_FX）
   innHealPerSec: 0.12,         // 每秒回最大體力的比例
 
-  // 訓練場（!練）
-  trainExpPerSec: (lv) => 0.6 + 0.25 * lv,
+  // 需求值（0～100，實際分鐘）
+  foodPerMin: 1,               // 在外面每分鐘飽足 −1（大胃王 ×1.5）
+  foodReturn: 30,              // 低於 30 攻擊 −10% 並回村吃飯；0 時攻擊 −25%、移速 −20%
+  mealMinutes: 1.5,            // 一餐約 N 分鐘收入（沒錢也能吃，只是沒有餐廳 buff）
+  moodPerTalk: 10,             // 講話 +10（每分鐘最多一次）
+  moodDecayPerMin: 1.7,        // 滿到 0 約 1 小時；70 以上 +10%、低於 30 −10%、0 只去訓練場
+  onsenMood: 50,
+
+  // 藥水
+  potionSlots: 3,
+  potionAt: 0.35,              // 戰鬥中體力低於 35% 自動喝
+  potionMinutes: 0.5,          // 一瓶約 N 分鐘收入，回村自動補滿
+
+  // 寶物掉落：每隻怪、每個參戰者各擲一次（依區 1/2/3）。用 tools/treasure.js 量擊殺速度反推：
+  // 區域寶物每人在該區約 45 分鐘一個、不限區約 2 小時一個
+  treasureZoneRate: [0.0010, 0.0008, 0.00055],
+  treasureAnyRate:  [0.00045, 0.00038, 0.0002],
+  bossTreasureTop: 0.25, bossTreasureMvp: 0.50,
+  piggyMinutes: 3,             // 小豬撲滿每 10 分鐘存 N 分鐘收入
+  churroRegen: 0.004,          // 吉拿棒：每秒回最大體力的比例
+
+  // 隨機事件
+  eventEveryMin: [15, 20],
+  eliteHpMul: 8,               // 菁英血量＝同級小怪 × 8
+  goldenHits: 30,              // 金色薯來姆被打幾下會倒（每下給 1 分鐘收入）
+  thiefCount: 5, thiefHpMul: 3, thiefReward: 30, thiefSteal: 0.05,
+  choiceMin: 15,
+  rerollMinutes: 5,            // 洗天賦：身上每 1 個天賦多 5 分鐘收入
 
   // 怪物比自己低 5 級以上，每低 1 級經驗 −10%，最低 30%
   lowLevelExpFrom: 5, lowLevelExpStep: 0.10, lowLevelExpMin: 0.30,
@@ -74,7 +100,7 @@ NV.CONFIG = {
   lowerMaterialRate: 0.10,     // 另外掉「前面各區」素材的機率（蝸林也掉炸蝦粉、祭壇也掉炸蝦粉和蝸紋木），不然後期蓋不了 2、3 級
 
   // 暴擊
-  baseCrit: 0.05, baseCritDmg: 1.5, maxCrit: 0.6, maxCritDmg: 2.5,
+  baseCrit: 0.05, baseCritDmg: 1.5, maxCrit: 0.6, maxCritDmg: 2.5, maxDodge: 0.5,
 
   // 轉職
   job1Level: 5,
@@ -96,8 +122,6 @@ NV.CONFIG = {
 
   // 建築
   buildCostMul: 1.0,                        // 一局 25 小時版本預計 ×0.8，模擬後決定
-  innHealPerLevel: 0.3,                     // 旅店每升一級回血 +30%
-  trainingExpPerLevel: 0.25,                // 訓練場每升一級經驗 +25%
   voteSec: 90,                              // 投票時間（實際秒）
   voteCooldownSec: 120,                     // 投票結束後多久才能開下一次
   voteRetrySec: 900,                        // 選「再存一下」後，素材沒變多的話多久再問
@@ -114,9 +138,10 @@ NV.CONFIG = {
   bossAtkMul: 2.2,
   bossGoldMinutes: 30, bossExpMinutes: 20,  // 獎勵約等於打 N 分鐘
   bossTopBonus: 0.5,                        // 三榜前 3 名金幣 +50%
-  altarGoldPerLevel: 0.2,                   // 召喚祭壇每升一級頭目金幣 +20%
 
   // 存檔
   autosaveSec: 60,
   saveKey: 'nimura_save_v1',
+  hofKey: 'nimura_hall_of_fame',            // 名人堂（跨局）
+  skinKey: 'nimura_skins',                  // 扭蛋造型（跨場，綁 Twitch 帳號）
 };

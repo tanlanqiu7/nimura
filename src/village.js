@@ -49,6 +49,19 @@ NV.Village = class {
     return out;
   }
 
+  // 寶物陳列館：全村（目前在場的薯來姆）收集到的寶物種類 × 每種加成
+  museumBonus() {
+    const lv = this.level('museum');
+    if (!lv) return 0;
+    if (this.dirtyMuseum !== false || this.museumKinds === undefined) {
+      const kinds = new Set();
+      for (const sl of this.scene.slimes.values()) for (const id in sl.treasures || {}) kinds.add(id);
+      this.museumKinds = kinds.size;
+      this.dirtyMuseum = false;
+    }
+    return NV.BUILD_FX.museum.per[lv] * this.museumKinds;
+  }
+
   addMaterial(key, n, sl) {
     this.storage[key] = (this.storage[key] || 0) + n;
     if (sl) sl.matGiven += n;
@@ -63,6 +76,7 @@ NV.Village = class {
     for (const k of Object.keys(c)) this.storage[k] -= c[k];
     this.levels[key] = next;
     this.applyEffects(key, true);
+    if (key === 'museum') { this.dirtyMuseum = true; for (const sl of this.scene.slimes.values()) sl.recalcStats(); }
     this.drawBuilding(key);
     this.scene.banner2(d.name + (next === 1 ? ' 蓋好了！' : ' 升到 ' + next + ' 級！'));
     return true;
@@ -108,7 +122,8 @@ NV.Village = class {
   optionName(o) {
     if (o.skip) return '再存一下';
     const d = this.def(o.key);
-    return d.name + (o.lv > 1 ? ' → ' + o.lv + ' 級' : '');
+    const name = o.key === 'food' && o.lv > 2 ? '餐廳' : d.name;
+    return name + (o.lv > 1 ? ' → ' + o.lv + ' 級' : '');
   }
 
   castVote(sl, n) {
@@ -146,7 +161,7 @@ NV.Village = class {
     const d = NV.BUILDING_DEFS.find((x) => x.name === name || x.key === name || x.name.startsWith(name));
     if (!d) { this.scene.banner2('找不到建築：' + name); return; }
     const next = this.level(d.key) + 1;
-    if (next > d.max) { this.scene.banner2(d.name + ' 已經是最高級（第二階段）'); return; }
+    if (next > d.max) { this.scene.banner2(d.name + ' 已經是最高級'); return; }
     const c = this.cost(d.key, next);
     if (!this.canAfford(c)) { this.scene.banner2(d.name + ' 素材不夠：' + this.costText(c)); return; }
     if (this.vote) { this.vote = null; this.nextVoteAt = this.scene.rt + NV.CONFIG.voteCooldownSec; }
@@ -196,7 +211,8 @@ NV.Village = class {
     g.fillStyle(d.color, 1).fillRoundedRect(-p.w / 2, -p.h / 2, p.w, p.h, 14);
     g.lineStyle(4, 0x2a1d12, 0.8).strokeRoundedRect(-p.w / 2, -p.h / 2, p.w, p.h, 14);
     const lv = this.level(key);
-    const name = s.add.text(0, d.max > 1 ? -8 : 0, d.name, U.textStyle(22, '#3a2818', { stroke: '#fff6e0', strokeThickness: 4 })).setOrigin(0.5);
+    const shown = key === 'food' && lv >= 2 ? '餐廳' : d.name;   // 小吃攤 2 級起變餐廳
+    const name = s.add.text(0, d.max > 1 ? -8 : 0, shown, U.textStyle(22, '#3a2818', { stroke: '#fff6e0', strokeThickness: 4 })).setOrigin(0.5);
     const parts = [g, name];
     if (d.max > 1) parts.push(s.add.text(0, 20, 'Lv' + lv, U.textStyle(16, '#3a2818', { stroke: '#fff6e0', strokeThickness: 3 })).setOrigin(0.5));
     this.sprites[key] = s.add.container(p.x, p.y, parts).setDepth(-42);

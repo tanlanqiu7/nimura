@@ -157,7 +157,7 @@ NV.BossFight = class extends NV.Battle {
 
   // 頭目優先打最前排：嘲諷 > 前排職業 > 其他
   frontline() {
-    const rank = (x) => (x.has('taunt') ? 0 : x.jobDef.front ? 1 : 2);
+    const rank = (x) => (x.hasT('coward') ? 3 : x.has('taunt') ? 0 : x.jobDef.front ? 1 : 2);
     return this.members.filter((x) => !x.path.length).sort((a, b) => rank(a) - rank(b));
   }
 
@@ -175,6 +175,9 @@ NV.BossFight = class extends NV.Battle {
     if (!m || m.hp <= 0) return;
     const front = this.frontline();
     if (!front.length) return;
+    // 鼓舞者（不疊加）、王之披風：全場攻擊加成
+    this.inspire = front.some((x) => x.hasT('inspire'));
+    this.cape = front.some((x) => x.wears(4));
     for (const k in this.t) this.t[k] += dt;
 
     // 普攻：打最前排
@@ -278,15 +281,26 @@ NV.BossFight = class extends NV.Battle {
     const mvp = fighters.slice().sort((a, b) => this.contribOf(b) - this.contribOf(a))[0];
     const result = { won, def, boards, mvp, stat: this.stat, n: fighters.length };
     if (won) {
-      const altar = s.village.level('altar');
-      const gold = C.incomePerMin(def.lv) * C.bossGoldMinutes * (1 + C.altarGoldPerLevel * Math.max(0, altar - 1));
-      const exp = C.expPerMin(def.lv) * C.bossExpMinutes;
+      const altar = s.village.level('altar'), AF = NV.BUILD_FX.altar;
+      const bonus = 1 + AF.bonus[altar];
+      const gold = C.incomePerMin(def.lv) * C.bossGoldMinutes * bonus;
+      const exp = C.expPerMin(def.lv) * C.bossExpMinutes * bonus;
       const topSet = new Set([...boards.dmg, ...boards.tank, ...boards.heal]);
+      const extraMat = altar >= AF.extraMat ? 1 : 0;
+      const loot = NV.TREASURES.filter((t) => t.bossZone === def.zone);
+      result.loot = [];
       for (const sl of fighters) {
         const isTop = topSet.has(sl);
         sl.gold += Math.round(gold * (isTop ? 1 + C.bossTopBonus : 1));
-        sl.gainExp(exp * sl.stats.expMul);
-        s.village.addMaterial(def.material, isTop ? 2 : 1, sl);
+        sl.gainExp(exp * sl.expMulNow());
+        s.village.addMaterial(def.material, (isTop ? 2 : 1) + extraMat, sl);
+        // 頭目寶物：三榜前 3 名 25%、MVP 50%（召喚祭壇再加）
+        const p = (sl === mvp ? C.bossTreasureMvp : isTop ? C.bossTreasureTop : 0);
+        if (p && Math.random() < (p + AF.treasure[altar]) * sl.dropMulNow()) {
+          const t = NV.util.pick(loot);
+          sl.giveTreasure(t.id, def.short);
+          result.loot.push(sl.name.slice(0, 9) + ' ' + t.name);
+        }
       }
       result.gold = Math.round(gold);
       s.banner2('🎉 打倒了 ' + def.name + '！', 6);

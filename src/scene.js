@@ -19,6 +19,11 @@ NV.MainScene = class extends Phaser.Scene {
     for (const z of NV.ZONES) z.unlocked = z.id === 1;
     this.village = new NV.Village(this);
     this.bossMgr = new NV.BossManager(this);
+    this.events = new NV.EventManager(this);
+    this.zoneCount = {}; this.zoneWear = {};
+    this.zoneRecountAt = 0;
+    this.hof = this.readStore(C.hofKey, []);
+    this.skins = this.readStore(C.skinKey, {});
 
     this.drawMap();
     this.drawUI();
@@ -89,28 +94,65 @@ NV.MainScene = class extends Phaser.Scene {
     return 0;
   }
 
+  readStore(key, def) {
+    try { return JSON.parse(localStorage.getItem(key) || 'null') || def; } catch (e) { return def; }
+  }
+  writeStore(key, v) { try { localStorage.setItem(key, JSON.stringify(v)); } catch (e) { /* 無痕或 OBS 不能存就算了 */ } }
+
+  // 每秒重算各區人數、各區配戴的寶物（愛熱鬧、獨行俠、渾沌符石、炸蝦髮夾用）
+  recountZones() {
+    const cnt = {}, wear = {};
+    for (const sl of this.slimes.values()) {
+      if (!sl.alive) continue;
+      const z = this.zoneAt(sl);
+      cnt[z] = (cnt[z] || 0) + 1;
+      if (sl.relic) { wear[z] = wear[z] || {}; wear[z][sl.relic] = (wear[z][sl.relic] || 0) + 1; }
+    }
+    this.zoneCount = cnt; this.zoneWear = wear;
+  }
+
+  lowestInZone(zid, except) {
+    let best = null;
+    for (const sl of this.slimes.values()) {
+      if (sl === except || !sl.alive || this.zoneAt(sl) !== zid) continue;
+      if (!best || sl.level < best.level) best = sl;
+    }
+    return best;
+  }
+
   // ---------- 畫面 UI ----------
   drawUI() {
     const U = NV.util, C = NV.CONFIG;
     // 左上（畫面最上緣）：指令提示輪播，一次一條
+    // 上一局的名人堂：開場 1 小時內穿插在指令提示裡輪播
+    this.hofTips = [];
+    const last = this.hof[this.hof.length - 1];
+    if (last) {
+      for (const b of NV.BOARDS) if (last[b.key] && last[b.key].length) this.hofTips.push('🏛 名人堂（上一局）' + b.title + '：' + last[b.key].join('、'));
+    }
     this.tipIndex = 0;
     this.tipText = this.add.text(24, 8, '💡 ' + NV.CHEATSHEET[0], U.textStyle(22, '#ffe7a8')).setDepth(9000);
     this.time.addEvent({ delay: C.tipRotateSec * 1000, loop: true, callback: () => {
-      this.tipIndex = (this.tipIndex + 1) % NV.CHEATSHEET.length;
+      this.tipIndex++;
+      const list = this.rt < 3600 && this.hofTips.length ? NV.CHEATSHEET.concat(this.hofTips) : NV.CHEATSHEET;
+      const tip = list[this.tipIndex % list.length];
       this.tweens.add({ targets: this.tipText, alpha: 0, duration: 250, yoyo: true,
-        onYoyo: () => this.tipText.setText('💡 ' + NV.CHEATSHEET[this.tipIndex]) });
+        onYoyo: () => this.tipText.setText((tip.startsWith('🏛') ? '' : '💡 ') + tip) });
     } });
 
-    // 左上：等級榜，有人打 !排行 才顯示一段時間
-    this.board = this.add.container(40, 56).setDepth(9000).setVisible(false);
+    // 左上（指令提示下方）：三個排行榜，有人打 !排行 才浮現一段時間
+    this.board = this.add.container(20, 46).setDepth(9000).setVisible(false);
     const bb = this.add.graphics();
-    bb.fillStyle(0x2a1d12, 0.85).fillRoundedRect(0, 0, 560, 250, 14);
+    bb.fillStyle(0x2a1d12, 0.85).fillRoundedRect(0, 0, 630, 150, 14);
     this.board.add(bb);
-    this.board.add(this.add.text(16, 10, '🏆 等級榜', U.textStyle(22, '#ffe7a8')));
-    this.board.add(this.add.text(300, 10, '📦 素材貢獻榜', U.textStyle(22, '#ffe7a8')));
-    this.boardText = this.add.text(16, 46, '', U.textStyle(19, '#ffffff', { lineSpacing: 8 }));
-    this.boardText2 = this.add.text(300, 46, '', U.textStyle(19, '#ffffff', { lineSpacing: 8 }));
-    this.board.add([this.boardText, this.boardText2]);
+    this.boardCols = NV.BOARDS.map((b, i) => {
+      const x = 14 + i * 206;
+      this.board.add(this.add.text(x, 8, b.icon + ' ' + b.name, U.textStyle(19, '#ffe7a8')));
+      this.board.add(this.add.text(x, 32, '👑' + b.title, U.textStyle(15, '#ffd34a')));
+      const t = this.add.text(x, 58, '', U.textStyle(17, '#ffffff', { lineSpacing: 5 }));
+      this.board.add(t);
+      return t;
+    });
 
     // 頂列右側：倉庫一行；下方面板有事（頭目召喚、投票）才展開
     this.storageText = this.add.text(C.width - 24, 8, '', U.textStyle(22, '#ffe7a8')).setOrigin(1, 0).setDepth(9000);
@@ -153,13 +195,30 @@ NV.MainScene = class extends Phaser.Scene {
     this.tweens.add({ targets: t, y: y - 36, alpha: 0, duration: 900, ease: 'Cubic.easeOut', onComplete: () => t.destroy() });
   }
 
+  // 三個排行榜的前 N 名
+  rankings(n = 3) {
+    const list = [...this.slimes.values()];
+    const out = {};
+    for (const b of NV.BOARDS) out[b.key] = list.filter((x) => b.val(x) > 0).sort((x, y) => b.val(y) - b.val(x) || (y.exp - x.exp)).slice(0, n);
+    return out;
+  }
+
   refreshStats() {
     const list = [...this.slimes.values()];
     this.medianLevel = NV.util.median(list.map((s) => s.level));
-    const top = list.slice().sort((a, b) => b.level - a.level || b.exp - a.exp).slice(0, 5);
-    this.boardText.setText(top.map((s, i) => (i + 1) + '. ' + s.name.slice(0, 10) + '  Lv' + s.level).join('\n') || '還沒有人加入');
-    const mat = list.filter((s) => s.matGiven > 0).sort((a, b) => b.matGiven - a.matGiven).slice(0, 5);
-    this.boardText2.setText(mat.map((s, i) => (i + 1) + '. ' + s.name.slice(0, 10) + '  ' + s.matGiven).join('\n') || '還沒有素材');
+    const R = this.rankings(3);
+    NV.BOARDS.forEach((b, i) => {
+      this.boardCols[i].setText(R[b.key].map((x, j) => (j + 1) + '. ' + x.name.slice(0, 8) + ' ' + b.fmt(x)).join('\n') || '—');
+    });
+    // 第一名掛稱號；三榜前 3 名掛名牌框（取最好的名次）
+    const title = new Map(), rank = new Map();
+    for (const b of NV.BOARDS) {
+      R[b.key].forEach((x, j) => {
+        if (j === 0) title.set(x, (title.get(x) ? title.get(x) + '・' : '') + b.title);
+        rank.set(x, Math.min(rank.get(x) || 9, j + 1));
+      });
+    }
+    for (const x of list) x.setRank(title.get(x) || '', rank.get(x) || 0);
     this.countText.setText('薯來姆 ' + this.slimes.size + ' 隻　中位數 Lv' + Math.floor(this.medianLevel));
   }
 
@@ -180,6 +239,9 @@ NV.MainScene = class extends Phaser.Scene {
       const pend = [1, 2, 3].map((z) => [z, B.pendingCount(z)]).filter((x) => x[1] > 0);
       if (pend.length) lines.push('👹 召喚中 ' + pend.map(([z, n]) => NV.BOSSES[z - 1].short + ' ' + n + '/' + C.bossSummonNeed).join('、'));
     }
+    lines.push(...this.events.lines());
+    const sk = [...this.slimes.values()].filter((x) => x.ticket);
+    if (sk.length) lines.push('🎫 天賦券：' + sk.map((x) => x.name.slice(0, 8)).join('、') + ' 打 !券 1/2/0');
     if (V.vote) {
       const t = V.tally();
       lines.push('🗳 建築投票 剩 ' + Math.ceil(V.vote.endAt - this.rt) + ' 秒');
@@ -190,7 +252,7 @@ NV.MainScene = class extends Phaser.Scene {
     this.panelBg.clear();
     this.panelText.setText(lines.join('\n')).setVisible(lines.length > 0);
     if (!lines.length) return;
-    const h = this.panelText.height + 20, w = Math.max(300, this.panelText.width + 28);
+    const h = this.panelText.height + 20, w = Math.min(760, Math.max(300, this.panelText.width + 28));
     this.panelText.x = C.width - 20 - w + 14;
     this.panelBg.fillStyle(0x2a1d12, 0.82).fillRoundedRect(C.width - 20 - w, 46, w, h, 14);
     if (V.vote) this.panelBg.lineStyle(3, 0xffe7a8, 1).strokeRoundedRect(C.width - 20 - w, 46, w, h, 14);
@@ -238,8 +300,8 @@ NV.MainScene = class extends Phaser.Scene {
     col('⚔ 輸出榜', r.boards.dmg, 'dmg', 40);
     col('🛡 承傷榜', r.boards.tank, 'tank', 320);
     col('💚 治療榜', r.boards.heal, 'heal', 600);
-    if (r.won) parts.push(this.add.text(430, 380, '參加者各得 💰' + r.gold + '、' + NV.MATERIALS[r.def.material].icon + '1（三榜前 3 名加碼）',
-      U.textStyle(19, '#e8dccb')).setOrigin(0.5, 0));
+    if (r.won) parts.push(this.add.text(430, 350, '參加者各得 💰' + r.gold + '、' + NV.MATERIALS[r.def.material].icon + '1（三榜前 3 名加碼）'
+      + (r.loot && r.loot.length ? '\n💎 ' + r.loot.join('、') : ''), U.textStyle(19, '#e8dccb', { align: 'center' })).setOrigin(0.5, 0));
     this.bossResult = this.add.container(C.width / 2 - 430, 200, parts).setDepth(9900);
     this.time.delayedCall(25000 * (C.gameSpeed / this.speed), () => { if (this.bossResult) { this.bossResult.destroy(); this.bossResult = null; } });
   }
@@ -256,11 +318,11 @@ NV.MainScene = class extends Phaser.Scene {
     const C = NV.CONFIG;
     // 跟隨：對方在同區打就直接過去
     const f = sl.follow && this.slimes.get(sl.follow);
-    if (f && f.battle && !f.battle.isBoss && !f.battle.done && !f.battle.full && f.battle.zone.id === sl.zone) return f.battle;
+    if (f && f.battle && !f.battle.isBoss && !f.battle.done && !f.battle.full && f.battle.zone.id === sl.huntZone) return f.battle;
     let best = null, bd = C.joinBattleRadius;
     for (const b of this.battles) {
-      if (b.done || b.isBoss || b.full || b.zone.id !== sl.zone || !b.slimes.length) continue;
-      const d = NV.util.dist(sl, b);
+      if (b.done || b.isBoss || b.full || b.zone.id !== sl.huntZone || (!b.slimes.length && !b.wide)) continue;
+      const d = b.wide ? 0 : NV.util.dist(sl, b);   // 菁英、金色薯來姆：同區的人都會過去
       if (d < bd) { bd = d; best = b; }
     }
     return best;
@@ -268,14 +330,14 @@ NV.MainScene = class extends Phaser.Scene {
 
   // 越遠越強：選打得贏的最遠一段（該段最低等級 ≤ 自己等級）
   bandFor(sl) {
-    const z = NV.ZONES[sl.zone - 1];
+    const z = NV.ZONES[sl.huntZone - 1];
     let band = z.bands[0];
     for (const b of z.bands) if (b.lv[0] <= sl.level) band = b;
     return band;
   }
 
   huntPoint(sl) {
-    const z = NV.ZONES[sl.zone - 1], U = NV.util;
+    const z = NV.ZONES[sl.huntZone - 1], U = NV.util;
     const band = this.bandFor(sl);
     const p = U.pointInRect(z.hunt);
     if (band.x) p.x = U.rand(band.x[0], band.x[1] - 80);
@@ -289,7 +351,7 @@ NV.MainScene = class extends Phaser.Scene {
   }
 
   startBattle(sl) {
-    const z = NV.ZONES[sl.zone - 1];
+    const z = NV.ZONES[sl.huntZone - 1];
     const r = z.hunt;
     const x = NV.util.clamp(sl.x, r.x, r.x + r.w - 100);
     const y = NV.util.clamp(sl.y, r.y, r.y + r.h);
@@ -303,7 +365,7 @@ NV.MainScene = class extends Phaser.Scene {
   onChat(m) {
     const C = NV.CONFIG;
     const sl = this.slimes.get(m.userId);
-    if (sl) { sl.lastChat = this.rt; if (sl.name !== m.name) { sl.name = m.name; sl.updateLabel(); } }
+    if (sl) { sl.lastChat = this.rt; sl.talk(); if (sl.name !== m.name) { sl.name = m.name; sl.updateLabel(); } }
     const text = m.text.trim();
     if (!text.startsWith('!') && !text.startsWith('！')) return;
     const [rawCmd, ...args] = text.replace(/^！/, '!').split(/\s+/);
@@ -325,6 +387,13 @@ NV.MainScene = class extends Phaser.Scene {
       case '!跟': case '!f': return this.cmdFollow(sl, args.join(' '));
       case '!boss': return this.bossMgr.request(sl, n);
       case '!蓋': case '!v': return this.village.castVote(sl, n);
+      case '!寶': case '!r': return sl && sl.equipRelic(isNaN(n) ? -1 : n);
+      case '!洗': case '!rr': return this.cmdReroll(sl);
+      case '!券': case '!k': return this.cmdTicket(sl, n);
+      case '!抽': case '!g': return this.cmdGacha(sl);
+      case '!造型': case '!s': return this.cmdSkin(sl, n);
+      case '!選': return this.events.cmdChoice(sl, n);
+      case '!開': return this.events.cmdOpen(sl);
     }
     if (!m.isMod) return;
     switch (cmd) {
@@ -334,6 +403,7 @@ NV.MainScene = class extends Phaser.Scene {
       case '!存檔': return this.saveGame(true);
       case '!讀檔': return this.loadGame(true);
       case '!結算': return this.showSummary();
+      case '!事件': return this.events.start(args.join(''));
     }
     if (!NV.params.test) return;
     // 測試用（只有網址加 ?test 時有效）
@@ -342,6 +412,10 @@ NV.MainScene = class extends Phaser.Scene {
       case '!升': if (sl) { sl.setLevel(n || sl.level + 5); this.log(sl.name + ' 變成 Lv' + sl.level); } return;
       case '!全升': for (const x of this.slimes.values()) x.setLevel(n || 20); return;
       case '!金': if (sl) sl.gold += n || 10000; return;
+      case '!寶物': if (sl) { if (n) sl.giveTreasure(n); else NV.TREASURES.forEach((t) => sl.giveTreasure(t.id)); } return;
+      case '!天賦': if (sl) { const t = NV.TALENTS.find((x) => x.name === args[0]); if (t && !sl.hasT(t.key)) sl.addTalent(t.key); } return;
+      case '!心情': if (sl) sl.mood = isNaN(n) ? 0 : n; return;
+      case '!飽足': if (sl) sl.food = isNaN(n) ? 0 : n; return;
       case '!全轉':  // 讓假觀眾隨機轉職
         for (const x of this.slimes.values()) {
           if (x.level >= C.job1Level && x.job === 'novice') this.setJob(x, NV.util.pick(NV.FIRST_JOBS));
@@ -354,7 +428,8 @@ NV.MainScene = class extends Phaser.Scene {
   cmdJoin(m) {
     if (this.slimes.has(m.userId)) return;
     if (this.slimes.size >= NV.CONFIG.maxSlimes) return;
-    const sl = new NV.Slime(this, { id: m.userId, name: m.name });
+    const owned = this.skins[m.userId];
+    const sl = new NV.Slime(this, { id: m.userId, name: m.name, skin: owned ? owned.cur : -1 });
     this.slimes.set(m.userId, sl);
     this.log(m.name + ' 加入了泥村！');
   }
@@ -368,7 +443,7 @@ NV.MainScene = class extends Phaser.Scene {
     sl.follow = null;
     const changed = sl.zone !== id || sl.mode !== 'hunt';
     if (!changed) return;
-    sl.zone = id; sl.mode = 'hunt';
+    sl.zone = id; sl.mode = 'hunt'; sl.wrongZone = 0;
     this.redirect(sl, 'toZone');
     this.floatText(sl.x, sl.y - 50, '出發去 ' + z.name, '#fff3b0');
   }
@@ -431,15 +506,16 @@ NV.MainScene = class extends Phaser.Scene {
 
   cmdBuy(sl, quiet) {
     if (!sl) return 0;
+    if (sl.sulk) { if (!quiet) this.floatText(sl.x, sl.y - 50, '心情太差，不想換裝…（講講話吧）', '#ffb0a0'); return 0; }
     const max = this.maxEquipTier(sl);
     const bought = [];
     for (let guard = 0; guard < 20; guard++) {
       const slot = NV.EQUIP_SLOTS.slice().sort((a, b) => sl.equip[a] - sl.equip[b])[0];
       if (sl.equip[slot] >= max) break;
       let t = -1;
-      for (let i = max; i > sl.equip[slot]; i--) if (this.equipPrice(i) <= sl.gold) { t = i; break; }
+      for (let i = max; i > sl.equip[slot]; i--) if (Math.round(this.equipPrice(i) * sl.priceMul()) <= sl.gold) { t = i; break; }
       if (t < 0) break;
-      sl.gold -= this.equipPrice(t);
+      sl.pay(this.equipPrice(t));
       sl.equip[slot] = t;
       bought.push(NV.EQUIP_NAMES[slot] + ' Lv' + NV.CONFIG.equipTiers[t]);
     }
@@ -456,6 +532,100 @@ NV.MainScene = class extends Phaser.Scene {
     return bought.length;
   }
 
+  // !洗：占卜屋洗天賦（未滿 5 個加 1 個，滿了隨機換掉 1 個）
+  rerollPrice(sl) {
+    const off = NV.BUILD_FX.fortune.off[this.village.level('fortune')] || 0;
+    return Math.round(sl.income(NV.CONFIG.rerollMinutes * Math.max(1, sl.talents.length)) * (1 - off) * (sl.wears(17) ? 0.5 : 1));
+  }
+
+  cmdReroll(sl) {
+    if (!sl) return;
+    const say = (t, c = '#ffb0a0') => this.floatText(sl.x, sl.y - 50, t, c);
+    if (this.village.level('fortune') < 1) return say('要先蓋占卜屋');
+    const free = this.events.active('seer') && !this.events.used.seer.has(sl.id);
+    const price = this.rerollPrice(sl);
+    if (!free && !sl.pay(price)) return say('金幣不夠（要 ' + Math.round(price * sl.priceMul()) + '）');
+    if (free) this.events.used.seer.add(sl.id);
+    sl.addTalent(NV.drawTalent(sl.talents));
+  }
+
+  // !券 1/2/0：天賦券二選一，0 放棄
+  cmdTicket(sl, n) {
+    if (!sl || !sl.ticket) return;
+    if (n === 1 || n === 2) sl.addTalent(sl.ticket[n - 1]);
+    else if (n === 0) this.floatText(sl.x, sl.y - 50, '放棄天賦券', '#fff3b0');
+    else return;
+    sl.ticket = null;
+  }
+
+  // !抽：扭蛋屋
+  gachaPrice(sl) {
+    const off = NV.BUILD_FX.gacha.off[this.village.level('gacha')] || 0;
+    const band = Math.max(1, Math.floor(sl.level / 5) * 5);   // 價格隨等級段，不遞增
+    return Math.round(NV.CONFIG.incomePerMin(band) * NV.GACHA.priceMinutes * (1 - off));
+  }
+
+  cmdGacha(sl) {
+    if (!sl) return;
+    const G = NV.GACHA, U = NV.util, C = NV.CONFIG;
+    const say = (t, c = '#ffb0a0') => this.floatText(sl.x, sl.y - 50, t, c);
+    if (this.village.level('gacha') < 1) return say('要先蓋扭蛋屋');
+    const half = this.events.active('stylist') && !this.events.used.stylist.has(sl.id);
+    const price = Math.round(this.gachaPrice(sl) * (half ? 0.5 : 1));
+    if (!sl.pay(price)) return say('金幣不夠（一抽 ' + Math.round(price * sl.priceMul()) + '）');
+    if (half) this.events.used.stylist.add(sl.id);
+    sl.pity.epic++; sl.pity.skin++;
+    let r = Math.random(), tier = 'common';
+    for (const [t, p] of G.rates) { if (r < p) { tier = t; break; } r -= p; }
+    if (sl.pity.skin >= G.pitySkin) tier = 'legend';
+    else if (sl.pity.epic >= G.pityEpic && (tier === 'common' || tier === 'rare')) tier = 'epic';
+    if (tier === 'epic' || tier === 'legend') sl.pity.epic = 0;
+    let text;
+    if (tier === 'common') {
+      sl.gainExp(C.expPerMin(sl.level) * 10); text = '小經驗書';
+    } else if (tier === 'rare') {
+      if (Math.random() < 0.5) { sl.gainExp(C.expPerMin(sl.level) * 30); text = '大經驗書'; }
+      else {
+        const next = Math.min(C.equipTiers.length - 1, this.maxEquipTier(sl) + 1);
+        const slot = U.pick(NV.EQUIP_SLOTS.filter((k) => sl.equip[k] < next)) || 'weapon';
+        sl.equip[slot] = Math.max(sl.equip[slot], next); sl.recalcStats();
+        text = '高階' + NV.EQUIP_NAMES[slot] + ' Lv' + C.equipTiers[next];
+      }
+    } else if (tier === 'epic') {
+      if (Math.random() < 0.5) {
+        const a = NV.drawTalent(sl.talents), b = NV.drawTalent(sl.talents.concat(a));
+        sl.ticket = [a, b];
+        text = '天賦券（!券 1 ' + NV.talentDef(a).name + '　!券 2 ' + NV.talentDef(b).name + '　!券 0 放棄）';
+      } else {
+        sl.giveTreasure(U.pick(NV.TREASURES.filter((t) => t.src === 'any')).id, '扭蛋'); text = '寶物';
+      }
+    } else {
+      sl.pity.skin = 0;
+      const own = this.skins[sl.id] || (this.skins[sl.id] = { own: [], cur: -1 });
+      const i = U.randInt(0, G.skins.length - 1);
+      if (!own.own.includes(i)) own.own.push(i);
+      own.cur = i;
+      sl.setSkin(i, true);
+      this.writeStore(C.skinKey, this.skins);
+      text = '造型「' + G.skins[i].name + '」';
+      this.banner2('🌟 ' + sl.name + ' 抽到傳說造型「' + G.skins[i].name + '」！', 6);
+    }
+    const color = { common: '#ffffff', rare: '#8ad0ff', epic: '#d0a0ff', legend: '#ffd34a' }[tier];
+    this.floatText(sl.x, sl.y - 60, '🎰 ' + text.split('（')[0], color, 18);
+    if (tier !== 'legend') this.log('🎰 ' + sl.name + ' 抽到 ' + text);
+  }
+
+  // !造型 編號：換成抽到過的造型，0 換回原本
+  cmdSkin(sl, n) {
+    if (!sl) return;
+    const own = this.skins[sl.id] || { own: [], cur: -1 };
+    if (n === 0) { own.cur = -1; sl.setSkin(-1); }
+    else if (own.own.includes(n - 1)) { own.cur = n - 1; sl.setSkin(n - 1); }
+    else return this.floatText(sl.x, sl.y - 50, own.own.length ? '你有的造型：' + own.own.map((i) => i + 1).join('、') : '還沒有造型（!抽）', '#ffb0a0');
+    this.skins[sl.id] = own;
+    this.writeStore(NV.CONFIG.skinKey, this.skins);
+  }
+
   cmdFollow(sl, name) {
     if (!sl || !name) return;
     const key = name.replace(/^@/, '').toLowerCase();
@@ -465,6 +635,7 @@ NV.MainScene = class extends Phaser.Scene {
     sl.follow = t.id;
     sl.mode = 'hunt';
     this.floatText(sl.x, sl.y - 50, '跟著 ' + t.name, '#fff3b0');
+    sl.wrongZone = 0;
     if (sl.zone !== t.zone && NV.ZONES[t.zone - 1].unlocked) { sl.zone = t.zone; this.redirect(sl, 'toZone'); }
   }
 
@@ -475,30 +646,41 @@ NV.MainScene = class extends Phaser.Scene {
     const stateText = {
       spawn: '剛出生', toZone: '出發中', hunting: '找怪中', fighting: '戰鬥中', toVillage: '回村中',
       resting: '在旅店休息', toTraining: '去訓練場', training: '訓練中', ghost: '幽靈（等待救援）',
-      ghostFloat: '飄回神殿', reviving: '神殿復活中', bossGather: '頭目集合中', bossWait: '等頭目出現',
+      ghostFloat: '飄回神殿', reviving: '神殿復活中', bossGather: '頭目集合中', bossWait: '等頭目出現', toEvent: '回村防守',
     }[sl.state] || sl.state;
     const j = NV.JOBS[sl.job];
     const eq = NV.EQUIP_SLOTS.map((k) => NV.EQUIP_NAMES[k] + (sl.equip[k] >= 0 ? C.equipTiers[sl.equip[k]] : '－')).join(' ');
     const sk = sl.skills.map((s) => s.name).join('、');
     const f = sl.follow && this.slimes.get(sl.follow);
+    const tal = sl.talents.map((k) => NV.talentDef(k).name).join('、') || '—';
+    const col = Object.keys(sl.treasures).map((id) => id + (sl.treasures[id] ? '+' + sl.treasures[id] : '')).join(' ');
+    const relic = sl.relic ? NV.treasureDef(sl.relic) : null;
     const lines = [
       sl.name, 'Lv' + sl.level + '　' + j.name + (j.tier === 0 && sl.level >= C.job1Level ? '（可以 !轉 了）' : ''),
       'EXP ' + Math.floor(sl.exp) + ' / ' + C.expToNext(sl.level),
       '體力 ' + Math.ceil(sl.hp) + ' / ' + Math.round(sl.stats.maxHp) + '　攻擊 ' + Math.round(sl.stats.atk),
+      '飽足 ' + Math.round(sl.food) + '　心情 ' + Math.round(sl.mood) + '　🧪' + sl.potions + '/' + sl.stats.potionMax,
       '金幣 ' + sl.gold + '　擊敗 ' + sl.kills,
       '裝備 ' + eq,
+      '天賦 ' + tal,
+      '寶物 ' + (relic ? relic.name + '（' + relic.desc + '）' : '—'),
+      '收藏 ' + (col || '—'),
     ];
     if (sk) lines.push('技能 ' + sk);
     if (f) lines.push('跟隨 ' + f.name);
-    lines.push('狀態：' + stateText);
-    const w = 340, h = 30 + lines.length * 28;
+    if (sl.ticket) lines.push('天賦券 !券 1 ' + NV.talentDef(sl.ticket[0]).name + '　!券 2 ' + NV.talentDef(sl.ticket[1]).name);
+    lines.push('狀態：' + stateText + (sl.sulk ? '（心情谷底，講話就會回來）' : ''));
+    const w = 420;
+    const txt0 = this.add.text(0, 0, lines.join('\n'), U.textStyle(18, '#ffffff', { lineSpacing: 6, wordWrap: { width: w - 28 } }));
+    const h = txt0.height + 30;
+    txt0.destroy();
     const x = U.clamp(sl.x + 30, 10, C.width - w - 10), y = U.clamp(sl.y - h - 30, 10, C.height - h - 10);
     const bg = this.add.graphics();
     bg.fillStyle(0x2a1d12, 0.88).fillRoundedRect(0, 0, w, h, 14);
     bg.lineStyle(3, 0xffe7a8, 1).strokeRoundedRect(0, 0, w, h, 14);
     const txt = this.add.text(16, 14, lines.join('\n'), U.textStyle(18, '#ffffff', { lineSpacing: 6, wordWrap: { width: w - 28 } }));
     sl.card = this.add.container(x, y, [bg, txt]).setDepth(9500);
-    this.time.delayedCall(8000, () => { if (sl.card) { sl.card.destroy(); sl.card = null; } });
+    this.time.delayedCall(10000, () => { if (sl.card) { sl.card.destroy(); sl.card = null; } });
   }
 
   // ---------- 存檔 ----------
@@ -527,21 +709,37 @@ NV.MainScene = class extends Phaser.Scene {
     this.refreshStats();
   }
 
+  // !結算：本場成績＋三榜前 3 名寫進名人堂（跨局保留，下一局開場輪播）
   showSummary() {
     const U = NV.util, C = NV.CONFIG;
     if (this.summary) this.summary.destroy();
     const list = [...this.slimes.values()];
-    const top = list.slice().sort((a, b) => b.level - a.level || b.exp - a.exp).slice(0, 10);
     const kills = list.reduce((a, s) => a + s.kills, 0);
+    const R = this.rankings(3);
+    const entry = { t: Date.now() };
+    for (const b of NV.BOARDS) entry[b.key] = R[b.key].map((x) => x.name);
+    if (list.length) {
+      this.hof.push(entry);
+      this.hof = this.hof.slice(-20);
+      this.writeStore(C.hofKey, this.hof);
+    }
+    const W = 900, H = 560;
     const bg = this.add.graphics();
-    bg.fillStyle(0x2a1d12, 0.92).fillRoundedRect(0, 0, 700, 620, 24);
-    bg.lineStyle(4, 0xffe7a8, 1).strokeRoundedRect(0, 0, 700, 620, 24);
-    const title = this.add.text(350, 30, '本場結算', U.textStyle(44, '#ffe7a8')).setOrigin(0.5, 0);
-    const info = this.add.text(350, 100, '薯來姆 ' + this.slimes.size + ' 隻　共擊敗 ' + kills + ' 隻怪物',
-      U.textStyle(24)).setOrigin(0.5, 0);
-    const listT = this.add.text(80, 160, top.map((s, i) => (i + 1) + '. ' + s.name + '　Lv' + s.level + ' ' + NV.JOBS[s.job].name).join('\n'),
-      U.textStyle(26, '#ffffff', { lineSpacing: 10 }));
-    this.summary = this.add.container(C.width / 2 - 350, C.height / 2 - 310, [bg, title, info, listT]).setDepth(9900);
+    bg.fillStyle(0x2a1d12, 0.92).fillRoundedRect(0, 0, W, H, 24);
+    bg.lineStyle(4, 0xffe7a8, 1).strokeRoundedRect(0, 0, W, H, 24);
+    const parts = [bg];
+    parts.push(this.add.text(W / 2, 26, '本場結算', U.textStyle(44, '#ffe7a8')).setOrigin(0.5, 0));
+    parts.push(this.add.text(W / 2, 92, '薯來姆 ' + this.slimes.size + ' 隻　共擊敗 ' + kills + ' 隻怪物　中位數 Lv' + Math.floor(this.medianLevel),
+      U.textStyle(24)).setOrigin(0.5, 0));
+    NV.BOARDS.forEach((b, i) => {
+      const x = 50 + i * 280;
+      parts.push(this.add.text(x, 160, b.icon + ' ' + b.name, U.textStyle(26, '#ffe7a8')));
+      parts.push(this.add.text(x, 198, '👑 ' + b.title, U.textStyle(20, '#ffd34a')));
+      parts.push(this.add.text(x, 240, R[b.key].map((s, j) => ['🥇', '🥈', '🥉'][j] + ' ' + s.name.slice(0, 9) + '\n　 ' + b.fmt(s)).join('\n') || '—',
+        U.textStyle(22, '#ffffff', { lineSpacing: 8 })));
+    });
+    parts.push(this.add.text(W / 2, H - 50, '🏛 前 3 名已寫進名人堂，下一局開場輪播', U.textStyle(20, '#e8dccb')).setOrigin(0.5, 0));
+    this.summary = this.add.container(C.width / 2 - W / 2, C.height / 2 - H / 2, parts).setDepth(9900);
     this.time.delayedCall(30000, () => { if (this.summary) { this.summary.destroy(); this.summary = null; } });
   }
 
@@ -562,8 +760,10 @@ NV.MainScene = class extends Phaser.Scene {
     for (const b of this.battles) b.update(dt);
     this.battles = this.battles.filter((b) => !b.done);
     for (const s of this.slimes.values()) s.update(dt);
+    if (this.rt >= this.zoneRecountAt) { this.zoneRecountAt = this.rt + 1; this.recountZones(); }
     this.village.update();
     this.bossMgr.update();
+    this.events.update();
     this.drawBossBar();
     this.saveTimer -= dt / this.speed;
     if (this.saveTimer <= 0) { this.saveTimer = C.autosaveSec; this.saveGame(false); }
