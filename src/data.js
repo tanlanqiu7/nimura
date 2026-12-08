@@ -46,7 +46,7 @@ NV.ZONES = [
   {
     id: 3, name: '渾沌祭壇', unlocked: false, unlockText: '瞭望塔 2 級開放', material: 'chaos',
     rect: { x: 1290, y: 40, w: 610, h: 660 },
-    hunt: { x: 1330, y: 290, w: 520, h: 360 },   // 上方留給右上資訊欄
+    hunt: { x: 1330, y: 110, w: 520, h: 520 },
     gate: { x: 1270, y: 380 },
     arena: { x: 1600, y: 470 },
     color: 0x8a76a8, accent: 0x5a4a78,

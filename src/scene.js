@@ -67,7 +67,7 @@ NV.MainScene = class extends Phaser.Scene {
     const U = NV.util, r = z.rect;
     const lock = this.add.graphics().setDepth(5000);
     lock.fillStyle(0x1e1610, 0.55).fillRoundedRect(r.x, r.y, r.w, r.h, 26);
-    const t = this.add.text(r.x + r.w / 2, r.y + r.h / 2 + (z.id === 3 ? 80 : 0), '🔒 ' + z.name + '\n' + z.unlockText,
+    const t = this.add.text(r.x + r.w / 2, r.y + r.h / 2, '🔒 ' + z.name + '\n' + z.unlockText,
       U.textStyle(30, '#e8dccb', { align: 'center' })).setOrigin(0.5).setDepth(5001);
     z.lockObjs = [lock, t];
   }
@@ -112,12 +112,13 @@ NV.MainScene = class extends Phaser.Scene {
     this.boardText2 = this.add.text(300, 46, '', U.textStyle(19, '#ffffff', { lineSpacing: 8 }));
     this.board.add([this.boardText, this.boardText2]);
 
-    // 右上：常駐資訊欄（倉庫、頭目、投票）
+    // 頂列右側：倉庫一行；下方面板有事（頭目召喚、投票）才展開
+    this.storageText = this.add.text(C.width - 24, 8, '', U.textStyle(22, '#ffe7a8')).setOrigin(1, 0).setDepth(9000);
     this.panelBg = this.add.graphics().setDepth(8990);
     this.panelText = this.add.text(C.width - 446, 56, '', U.textStyle(19, '#ffffff', { lineSpacing: 6 })).setDepth(9000);
 
     // 上方中間：訊息橫幅
-    this.banner = this.add.text(C.width / 2 + 120, 8, '', U.textStyle(22, '#fff7e6')).setOrigin(0.5, 0).setDepth(9000);
+    this.banner = this.add.text(C.width / 2, 8, '', U.textStyle(22, '#fff7e6')).setOrigin(0.5, 0).setDepth(9000);
     // 大公告（蓋好建築、頭目等）
     this.bigText = this.add.text(C.width / 2, 150, '', U.textStyle(34, '#ffe7a8', { align: 'center' })).setOrigin(0.5).setDepth(9600).setAlpha(0);
     // 頭目血條
@@ -164,28 +165,21 @@ NV.MainScene = class extends Phaser.Scene {
 
   refreshPanel() {
     const C = NV.CONFIG, V = this.village, B = this.bossMgr;
-    const lines = [];
-    // 倉庫
+    // 頂列右側：倉庫一行（沒開放的素材不顯示）
     const mats = ['powder'];
     if (NV.ZONES[1].unlocked || V.storage.wood) mats.push('wood');
     if (NV.ZONES[2].unlocked || V.storage.chaos) mats.push('chaos');
     for (const k of ['batter', 'shell', 'dice']) if (V.storage[k]) mats.push(k);
-    lines.push('🏘 倉庫　' + mats.map((k) => NV.MATERIALS[k].icon + V.storage[k]).join('　'));
-    // 頭目
-    let bossLine;
+    this.storageText.setText(mats.map((k) => NV.MATERIALS[k].icon + V.storage[k]).join('　'));
+
+    // 有事才往下展開：頭目召喚／集合（戰鬥中看上方血條）、建築投票
+    const lines = [];
     const b = this.boss;
-    if (b && b.phase === 'gather') bossLine = '👹 ' + b.def.short + ' 集合中 ' + b.arrived.size + '/' + b.participants.size;
-    else if (b && b.phase === 'fight') bossLine = '👹 ' + b.def.short + ' 戰鬥中';
-    else if (V.level('altar') < 1) bossLine = '👹 頭目：要先蓋召喚祭壇';
-    else if (this.rt < B.cooldownUntil) bossLine = '👹 頭目冷卻 ' + Math.ceil((B.cooldownUntil - this.rt) / 60) + ' 分';
-    else {
+    if (b && b.phase === 'gather') lines.push('👹 ' + b.def.short + ' 集合中 ' + b.arrived.size + '/' + b.participants.size);
+    else if (!b) {
       const pend = [1, 2, 3].map((z) => [z, B.pendingCount(z)]).filter((x) => x[1] > 0);
-      bossLine = pend.length
-        ? '👹 召喚中 ' + pend.map(([z, n]) => NV.BOSSES[z - 1].short + ' ' + n + '/' + C.bossSummonNeed).join('、')
-        : '👹 可召喚：!BOSS 區號';
+      if (pend.length) lines.push('👹 召喚中 ' + pend.map(([z, n]) => NV.BOSSES[z - 1].short + ' ' + n + '/' + C.bossSummonNeed).join('、'));
     }
-    lines.push(bossLine);
-    // 投票
     if (V.vote) {
       const t = V.tally();
       lines.push('🗳 建築投票 剩 ' + Math.ceil(V.vote.endAt - this.rt) + ' 秒');
@@ -193,10 +187,12 @@ NV.MainScene = class extends Phaser.Scene {
         lines.push('  !蓋 ' + (i + 1) + '　' + V.optionName(o) + (o.cost ? '（' + V.costText(o.cost) + '）' : '') + '　' + t[i] + ' 票');
       });
     }
-    this.panelText.setText(lines.join('\n'));
+    this.panelBg.clear();
+    this.panelText.setText(lines.join('\n')).setVisible(lines.length > 0);
+    if (!lines.length) return;
     const h = this.panelText.height + 20, w = Math.max(300, this.panelText.width + 28);
     this.panelText.x = C.width - 20 - w + 14;
-    this.panelBg.clear().fillStyle(0x2a1d12, 0.82).fillRoundedRect(C.width - 20 - w, 46, w, h, 14);
+    this.panelBg.fillStyle(0x2a1d12, 0.82).fillRoundedRect(C.width - 20 - w, 46, w, h, 14);
     if (V.vote) this.panelBg.lineStyle(3, 0xffe7a8, 1).strokeRoundedRect(C.width - 20 - w, 46, w, h, 14);
   }
 
