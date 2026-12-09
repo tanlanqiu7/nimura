@@ -51,9 +51,9 @@ NV.ZONES = [
     arena: { x: 1600, y: 470 },
     color: 0x8a76a8, accent: 0x5a4a78,
     bands: [
-      { x: [1330, 1500], lv: [30, 37], monster: { name: '幽影狐狸', color: 0x6a5a9a, hpMul: 0.9, atkMul: 1.25 } },
-      { x: [1500, 1670], lv: [37, 44], monster: { name: '雪犬師', color: 0xe6f0f8, hpMul: 1.0, atkMul: 1.1 } },
-      { x: [1670, 1850], lv: [44, 50], monster: { name: '神聖鼠人', color: 0xd9d0f0, hpMul: 1.0, atkMul: 1.1 } },
+      { x: [1330, 1500], lv: [30, 37], monster: { name: '幽影狐狸', color: 0x6a5a9a, hpMul: 1.035, atkMul: 1.25 } },
+      { x: [1500, 1670], lv: [37, 44], monster: { name: '雪犬師', color: 0xe6f0f8, hpMul: 1.15, atkMul: 1.1 } },
+      { x: [1670, 1850], lv: [44, 50], monster: { name: '神聖鼠人', color: 0xd9d0f0, hpMul: 1.15, atkMul: 1.1 } },
     ],
   },
 ];
@@ -78,9 +78,11 @@ NV.BUILDING_DEFS = [
 
 // 投票建築的空地（依蓋好的順序填入）
 NV.EMPTY_LOTS = [
-  { x: 960, y: 225 }, { x: 960, y: 340 }, { x: 790, y: 455 }, { x: 960, y: 455 },
+  { x: 960, y: 225 }, { x: 790, y: 110 }, { x: 790, y: 455 }, { x: 960, y: 455 },
   { x: 1130, y: 455 }, { x: 790, y: 570 }, { x: 1130, y: 570 },
 ];
+// 王之雕像：開局就在村子中央（捐金幣升階，見 village.js）
+NV.STATUE = { x: 960, y: 335 };
 
 // 武器：只有武器分職業。atk＝攻擊倍率，spd＝攻擊間隔倍率（越小越快）
 NV.WEAPONS = {
@@ -100,9 +102,9 @@ NV.JOBS = {
   rogue:    { name: '盜賊',   icon: '🗡', tier: 1, weapon: 'dagger', hp: 0.95, atk: 1.0,  def: 0.9, dodge: 0.08, front: true, next: ['assassin', 'ninja'] },
   knight:   { name: '騎士',   icon: '🛡', tier: 2, base: 'guard',   weapon: 'sword',  hp: 1.45, atk: 1.15,  def: 1.6, front: true },
   warrior:  { name: '戰士',   icon: '⚔', tier: 2, base: 'guard',   weapon: 'sword',  hp: 1.3,  atk: 1.0, def: 1.3, front: true },
-  ranger:   { name: '遊俠',   icon: '🏹', tier: 2, base: 'archer',  weapon: 'bow',    hp: 0.9,  atk: 1.0,  def: 0.9 },
-  hunter:   { name: '獵手',   icon: '🎯', tier: 2, base: 'archer',  weapon: 'bow',    hp: 0.9,  atk: 1.0,  def: 0.9 },
-  wizard:   { name: '巫師',   icon: '🔮', tier: 2, base: 'scholar', weapon: 'staff',  hp: 0.85, atk: 0.95, def: 0.85 },
+  ranger:   { name: '遊俠',   icon: '🏹', tier: 2, base: 'archer',  weapon: 'bow',    hp: 0.972, atk: 1.0, def: 0.972 },   // HP、防禦 +8%（12-09）
+  hunter:   { name: '獵手',   icon: '🎯', tier: 2, base: 'archer',  weapon: 'bow',    hp: 0.972, atk: 1.0, def: 0.972 },
+  wizard:   { name: '巫師',   icon: '🔮', tier: 2, base: 'scholar', weapon: 'staff',  hp: 0.918, atk: 0.95, def: 0.918 },
   priest:   { name: '牧師',   icon: '✨', tier: 2, base: 'scholar', weapon: 'staff',  hp: 0.95, atk: 0.9, def: 0.95 },
   assassin: { name: '刺客',   icon: '🗡', tier: 2, base: 'rogue',   weapon: 'dagger', hp: 0.95, atk: 1.0,  def: 0.9, dodge: 0.08, front: true },
   ninja:    { name: '忍者',   icon: '🌀', tier: 2, base: 'rogue',   weapon: 'dagger', hp: 0.95, atk: 1.0,  def: 0.9, dodge: 0.08, front: true },
@@ -137,7 +139,7 @@ NV.SKILLS = {
 NV.BOSSES = [
   { zone: 1, name: '炸蝦仙王－艾比可', short: '艾比可', lv: 20, hpMul: 1.0, color: 0xf0a040, material: 'batter' },
   { zone: 2, name: '蝸牛魔王－千松雷', short: '千松雷', lv: 36, hpMul: 1.8, color: 0x5aa060, material: 'shell' },
-  { zone: 3, name: '冥言聖王－皮卡卡', short: '皮卡卡', lv: 50, hpMul: 1.5, color: 0xe8e060, material: 'dice' },
+  { zone: 3, name: '冥言聖王－皮卡卡', short: '皮卡卡', lv: 50, hpMul: 1.05, color: 0xe8e060, material: 'dice' },
 ];
 
 // 指令小抄（畫面上只列中文）
@@ -154,7 +156,8 @@ NV.CHEATSHEET = [
   '!寶 編號　戴寶物（只打 !寶 看收藏）',
   '!天賦　看自己的天賦',
   '!洗　占卜屋洗天賦',
-  '!抽　扭蛋屋扭蛋',
+  '!抽　扭蛋（!抽 10 豪華10連）',
+  '!捐　捐金幣給王之雕像（全體變強）',
   '常在聊天室講話，薯來姆心情好打得更猛',
 ];
 

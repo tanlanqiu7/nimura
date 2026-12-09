@@ -476,10 +476,8 @@ NV.Battle = class {
     const who = killer && members.includes(killer) ? killer : U.pick(members);
     if (!who || m.noMat) return;
     const heat = s.events && s.events.active('heat') ? 1.5 : 1;
-    if (Math.random() < C.materialDropRate * heat) s.village.addMaterial(this.zone.material, 1, who);
-    for (let z = 1; z < this.zone.id; z++) {
-      if (Math.random() < C.lowerMaterialRate * heat) s.village.addMaterial(NV.ZONES[z - 1].material, 1, who);
-    }
+    const rates = C.materialRates[this.zone.id] || {};
+    for (const k in rates) if (Math.random() < rates[k] * heat) s.village.addMaterial(k, 1, who);
   }
 
   // 寶物掉落：每隻怪對每個參戰者各擲一次（該區寶物、不限區寶物）

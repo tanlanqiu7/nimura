@@ -73,6 +73,8 @@ Object.assign(NV.Slime.prototype, {
     if (this.wears(3)) m.exp += 0.15;
     if (this.wears(11)) { m.move -= 0.20; m.def += 0.20; }
     if (this.wears(18)) m.drop += 0.10;
+    // 王之雕像：每階全體全能力 +2%
+    if (this.scene.village) m.all += NV.CONFIG.statueAll * this.scene.village.statueStage();
     return m;
   },
 
@@ -153,12 +155,14 @@ Object.assign(NV.Slime.prototype, {
     return m;
   },
 
-  // 心情：70 以上 +10%，低於 30 −10%
+  // 心情（攻擊）：70 以上 +10%，低於 30 −10%
   moodMul() { return this.mood >= 70 ? 0.10 : this.mood < 30 ? -0.10 : 0; },
+  // 心情對經驗：70 以上 +20%（攻擊仍 +10%），低於 30 −10%
+  moodExpMul() { return this.mood >= 70 ? NV.CONFIG.moodExpBonus : this.mood < 30 ? -0.10 : 0; },
 
   expMulNow() {
     const s = this.scene, E = s.events, zid = s.zoneAt(this);
-    let v = this.stats.expMul + this.moodMul();
+    let v = this.stats.expMul + this.moodExpMul();
     if (zid === 2 && this.hasT('loveTaste')) v += 0.10;
     if (E) {
       if (E.active('rain')) v += 0.15;
@@ -262,6 +266,11 @@ Object.assign(NV.Slime.prototype, {
       this.setRbuff('onsen', FX.onsen.min * 60, FX.onsen.all[on]);
     }
     if (s.events) s.events.onVillageVisit(this);
+    // 裝備已經買滿（當前等級能買的最高階）→ 多的錢自動捐給王之雕像，留一筆備用
+    if (NV.EQUIP_SLOTS.every((k) => this.equip[k] >= s.maxEquipTier(this))) {
+      const extra = this.gold - this.income(C.statueReserveMin);
+      if (extra > 0) V.donate(this, extra);
+    }
   },
 
   // 戰鬥中自動喝藥水

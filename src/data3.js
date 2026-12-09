@@ -115,6 +115,8 @@ NV.GACHA = {
   rates: [['common', 0.55], ['rare', 0.28], ['epic', 0.12], ['legend', 0.05]],
   pityEpic: 10,                   // 每 10 抽必出史詩以上
   pitySkin: 40,                   // 造型 40 抽保底
+  deluxeMul: 10,                  // 豪華扭蛋（!抽 10／!豪華）＝10 連抽、必出史詩以上
+  fragNeed: 3,                    // 重複造型給 1 片造型碎片，集滿 3 片用 !換 編號 換指定造型
   skins: [                        // 佔位造型（之後換成泥球手繪），只換顏色與小裝飾
     { name: '草莓薯', color: 0xf07a8a, deco: '🍓' },
     { name: '抹茶薯', color: 0x8fbf6a, deco: '🍵' },
@@ -141,7 +143,7 @@ NV.EVENTS = [
   { key: 'elite',   type: 'monster', name: '菁英出沒', icon: '💀', min: 5, desc: '同區自動圍毆，打倒有賞' },
   { key: 'golden',  type: 'monster', name: '金色薯來姆', icon: '✨', min: 2, desc: '打中就有錢，2 分鐘後逃跑' },
   { key: 'thief',   type: 'monster', name: '倉庫小偷', icon: '🦝', min: 3, desc: '全體回村防守，3 分鐘打倒 5 隻' },
-  { key: 'goldRain',type: 'chat', name: '天降金幣', icon: '💰', min: 1, desc: '1 分鐘內有講話的人拿 10 分鐘收入' },
+  { key: 'yogurtRain',type: 'chat', name: '天降優酪乳', icon: '🥛', min: 2, desc: '2 分鐘內有講話的人拿 10 分鐘經驗' },
   { key: 'choice',  type: 'chat', name: '村民二選一', icon: '🗳', min: 1, desc: '!選 1 金幣 +30%　!選 2 經驗 +30%（15 分鐘）' },
   { key: 'chest',   type: 'chat', name: '神秘寶箱', icon: '🎁', min: 1, desc: '第一個打 !開 拿寶物，2～5 名拿金幣' },
   { key: 'king',    type: 'streamer', name: '薯來姆之王降臨', icon: '👑', min: 5, desc: '全體全能力 +20%' },

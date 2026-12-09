@@ -82,9 +82,10 @@ NV.EventManager = class {
   }
 
   // 人最多的已開放區域
+  // 人最多的已開放區域；沒有人在狩獵區就回 0（菁英、金色、怪物潮不出）
   busyZone() {
     const c = this.scene.zoneCount;
-    let best = 1;
+    let best = 0;
     for (const z of NV.ZONES) if (z.unlocked && (c[z.id] || 0) > (c[best] || 0)) best = z.id;
     return best;
   }
@@ -98,6 +99,7 @@ NV.EventManager = class {
     this.cur = { def, endAt: s.rt + def.min * 60 };
     this.nextAt = this.rollNext();
     const c = this.cur;
+    if (['surge', 'elite', 'golden'].includes(def.key) && !this.busyZone()) { this.cur = null; return; }   // 狩獵區沒人就不出
     let msg = def.icon + ' ' + def.name + '！' + def.desc;
     switch (def.key) {
       case 'bard':
@@ -163,7 +165,7 @@ NV.EventManager = class {
         void v;
         break;
       }
-      case 'goldRain': c.startRt = s.rt; msg = '💰 天降金幣！1 分鐘內在聊天室講話的人拿 10 分鐘收入'; break;
+      case 'yogurtRain': c.startRt = s.rt; msg = '🥛 天降優酪乳！2 分鐘內在聊天室講話的人拿 10 分鐘經驗'; break;
       case 'choice': c.votes = new Map(); msg = '🗳 村民二選一！!選 1 金幣 +30%　!選 2 經驗 +30%（接下來 15 分鐘）'; break;
       case 'chest': c.opened = []; msg = '🎁 神秘寶箱！第一個打 !開 的人拿寶物，2～5 名拿金幣'; break;
     }
@@ -176,10 +178,10 @@ NV.EventManager = class {
     this.cur = null;
     if (c.fight && !c.fight.done) { c.fight.conclude(false); return; }
     switch (c.def.key) {
-      case 'goldRain': {
+      case 'yogurtRain': {
         const got = [...s.slimes.values()].filter((x) => x.lastChat >= c.startRt);
-        got.forEach((x) => { x.gold += x.income(10); });
-        if (!silent) s.banner2('💰 ' + got.length + ' 隻薯來姆撿到金幣！');
+        got.forEach((x) => x.gainExp(C.expPerMin(x.level) * 10 * x.expMulNow()));
+        if (!silent) s.banner2('🥛 ' + got.length + ' 隻薯來姆喝到優酪乳！');
         return;
       }
       case 'choice': {

@@ -63,12 +63,13 @@ const path = require('path');
     NV.Battle.prototype.killMonster = function (m, killer) {
       const before = new Map(this.members.map((x) => [x, x.gold]));
       ok.call(this, m, killer);
-      for (const [x, g] of before) { const b = Math.min(50, Math.floor(x.level / 5) * 5) || 1; (earn[b] = earn[b] || { g: 0, sec: 0 }).g += x.gold - g; }
+      for (const [x, g] of before) { const b = Math.min(50, Math.floor(x.level / 5) * 5) || 1; const e = (earn[b] = earn[b] || { g: 0, sec: 0, k: 0 }); e.g += x.gold - g; e.k += 1 / before.size; }
     };
     const decide = (x) => {
       if (x.job === 'novice' && x.level >= C.job1Level) s.setJob(x, U.pick(NV.FIRST_JOBS));
       if (NV.JOBS[x.job].tier === 1 && x.level >= C.job2Level && s.village.level('guild')) s.setJob(x, U.pick(NV.JOBS[x.job].next));
       s.cmdBuy(x, true);
+      if (x.kind === 'active' && x.gold > x.income(30)) s.cmdDonate(x);   // 活躍觀眾買完裝還有錢就 !捐
       let z = 1;
       if (NV.ZONES[1].unlocked && x.level >= 15) z = 2;
       if (NV.ZONES[2].unlocked && x.level >= 30) z = 3;
@@ -83,7 +84,7 @@ const path = require('path');
         const z = s.zoneAt(x);
         if (z && ['hunting', 'fighting'].includes(x.state)) {
           zoneSec[z]++;
-          const b = Math.min(50, Math.floor(x.level / 5) * 5) || 1; (earn[b] = earn[b] || { g: 0, sec: 0 }).sec++;
+          const b = Math.min(50, Math.floor(x.level / 5) * 5) || 1; (earn[b] = earn[b] || { g: 0, sec: 0, k: 0 }).sec++;
         }
         // 半活躍、潛水：到時間就講話（半活躍連講 2～3 句，每分鐘一句）並做決定
         if (x.kind !== 'active') {
@@ -122,6 +123,8 @@ const path = require('path');
         const st = s.village.storage, zs = {};
         for (const x of s.slimes.values()) zs[x.zone] = (zs[x.zone] || 0) + 1;
         mats.push(T() + 'h 倉庫 粉' + st.powder + ' 木' + st.wood + ' 碎' + st.chaos + '　區域人數 ' + JSON.stringify(zs));
+        const gl = [...s.slimes.values()].map((x) => x.gold);
+        mats.push('　　雕像捐款 ' + Math.round(s.village.statueGold) + '（第 ' + s.village.statueStage() + ' 階）　身上金幣中位數 ' + Math.round(U.median(gl)));
       }
     }
     const list = [...s.slimes.values()];
@@ -129,7 +132,7 @@ const path = require('path');
       + '（每 ' + (drops.zone[z] ? Math.round(zoneSec[z] / 60 / drops.zone[z]) : '-') + ' 分一個）、不限區 ' + drops.any[z]
       + '（每 ' + (drops.any[z] ? Math.round(zoneSec[z] / 60 / drops.any[z]) : '-') + ' 分一個）').join('\n') + '\n頭目寶物 ' + drops.boss + '、其他來源 ' + drops.other;
     events.push('事件次數 ' + JSON.stringify(evs));
-    const inc = Object.keys(earn).sort((a, b) => a - b).map((b) => 'Lv' + b + ' ' + Math.round(earn[b].g / Math.max(1, earn[b].sec) * 60) + '（企劃 ' + C.incomePerMin(+b) + '）').join('  ');
+    const inc = Object.keys(earn).sort((a, b) => a - b).map((b) => 'Lv' + b + ' ' + Math.round(earn[b].g / Math.max(1, earn[b].sec) * 60) + '（企劃 ' + C.incomePerMin(+b) + '，殺 ' + ((earn[b].k || 0) / Math.max(1, earn[b].sec) * 60).toFixed(1) + '/分）').join('  ');
     const dg = kinds.map((k) => k + ' ' + ((DG[k] || 0) / Math.max(1, group(k).length) / H).toFixed(2)).join('  ');
     return { hit, events, mats, tr, inc, dg, byHour, deathsPerHourPerSlime: deaths.map((d) => +(d / N).toFixed(1)).join(' '),
       final: list.map((x) => NV.JOBS[x.job].name + x.level).join(' '), storage: s.village.storage, levels: s.village.levels,

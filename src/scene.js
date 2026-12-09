@@ -391,7 +391,10 @@ NV.MainScene = class extends Phaser.Scene {
       case '!天賦': case '!tl': return this.showCard(sl, 'talent');
       case '!洗': case '!rr': return this.cmdReroll(sl);
       case '!券': case '!k': return this.cmdTicket(sl, n);
-      case '!抽': case '!g': return this.cmdGacha(sl);
+      case '!抽': case '!g': return this.cmdGacha(sl, n);
+      case '!豪華': case '!gg': return this.cmdGacha(sl, 10);
+      case '!換': return this.cmdSkinTrade(sl, n);
+      case '!捐': case '!d': return this.cmdDonate(sl);
       case '!造型': case '!s': return this.cmdSkin(sl, n);
       case '!選': return this.events.cmdChoice(sl, n);
       case '!開': return this.events.cmdOpen(sl);
@@ -566,20 +569,42 @@ NV.MainScene = class extends Phaser.Scene {
     return Math.round(NV.CONFIG.incomePerMin(band) * NV.GACHA.priceMinutes * (1 - off));
   }
 
-  cmdGacha(sl) {
+  // !抽：單抽；!抽 10（或 !豪華）：豪華扭蛋，10 連抽、約 100 分鐘收入、必出史詩以上
+  cmdGacha(sl, n) {
     if (!sl) return;
-    const G = NV.GACHA, U = NV.util, C = NV.CONFIG;
+    const G = NV.GACHA;
     const say = (t, c = '#ffb0a0') => this.floatText(sl.x, sl.y - 50, t, c);
     if (this.village.level('gacha') < 1) return say('要先蓋扭蛋屋');
-    const half = this.events.active('stylist') && !this.events.used.stylist.has(sl.id);
-    const price = Math.round(this.gachaPrice(sl) * (half ? 0.5 : 1));
-    if (!sl.pay(price)) return say('金幣不夠（一抽 ' + Math.round(price * sl.priceMul()) + '）');
+    const deluxe = n === 10;
+    const half = !deluxe && this.events.active('stylist') && !this.events.used.stylist.has(sl.id);
+    const price = Math.round(this.gachaPrice(sl) * (deluxe ? G.deluxeMul : 1) * (half ? 0.5 : 1));
+    if (!sl.pay(price)) return say('金幣不夠（' + (deluxe ? '豪華 10 連 ' : '一抽 ') + Math.round(price * sl.priceMul()) + '）');
     if (half) this.events.used.stylist.add(sl.id);
+    if (!deluxe) {
+      const r = this.gachaDraw(sl);
+      this.floatText(sl.x, sl.y - 60, '🎰 ' + r.text.split('（')[0], r.color, 18);
+      if (r.tier !== 'legend') this.log('🎰 ' + sl.name + ' 抽到 ' + r.text);
+      return;
+    }
+    const res = [];
+    for (let i = 0; i < 10; i++) {
+      const force = i === 9 && !res.some((r) => r.tier === 'epic' || r.tier === 'legend');
+      res.push(this.gachaDraw(sl, force));
+    }
+    const good = res.filter((r) => r.tier === 'epic' || r.tier === 'legend').map((r) => r.text.split('（')[0]);
+    const cnt = (t) => res.filter((r) => r.tier === t).length;
+    this.floatText(sl.x, sl.y - 60, '🎰 豪華 10 連：' + good.join('、'), '#d0a0ff', 18);
+    this.log('🎰 ' + sl.name + ' 豪華 10 連：' + good.join('、') + '（另有 普通' + cnt('common') + ' 稀有' + cnt('rare') + '）');
+  }
+
+  // 抽一次；force＝這抽至少史詩
+  gachaDraw(sl, force) {
+    const G = NV.GACHA, U = NV.util, C = NV.CONFIG;
     sl.pity.epic++; sl.pity.skin++;
     let r = Math.random(), tier = 'common';
     for (const [t, p] of G.rates) { if (r < p) { tier = t; break; } r -= p; }
     if (sl.pity.skin >= G.pitySkin) tier = 'legend';
-    else if (sl.pity.epic >= G.pityEpic && (tier === 'common' || tier === 'rare')) tier = 'epic';
+    else if ((force || sl.pity.epic >= G.pityEpic) && (tier === 'common' || tier === 'rare')) tier = 'epic';
     if (tier === 'epic' || tier === 'legend') sl.pity.epic = 0;
     let text;
     if (tier === 'common') {
@@ -593,7 +618,7 @@ NV.MainScene = class extends Phaser.Scene {
         text = '高階' + NV.EQUIP_NAMES[slot] + ' Lv' + C.equipTiers[next];
       }
     } else if (tier === 'epic') {
-      if (Math.random() < 0.5) {
+      if (Math.random() < 0.5 && !sl.ticket) {
         const a = NV.drawTalent(sl.talents), b = NV.drawTalent(sl.talents.concat(a));
         sl.ticket = [a, b];
         text = '天賦券（!券 1 ' + NV.talentDef(a).name + '　!券 2 ' + NV.talentDef(b).name + '　!券 0 放棄）';
@@ -602,18 +627,48 @@ NV.MainScene = class extends Phaser.Scene {
       }
     } else {
       sl.pity.skin = 0;
-      const own = this.skins[sl.id] || (this.skins[sl.id] = { own: [], cur: -1 });
+      const own = this.skinOf(sl);
       const i = U.randInt(0, G.skins.length - 1);
-      if (!own.own.includes(i)) own.own.push(i);
-      own.cur = i;
-      sl.setSkin(i, true);
+      if (own.own.includes(i)) {
+        own.frag = (own.frag || 0) + 1;   // 重複造型 → 造型碎片
+        text = '重複造型「' + G.skins[i].name + '」→ 造型碎片 ' + own.frag + '/' + G.fragNeed;
+        if (own.frag >= G.fragNeed) this.floatText(sl.x, sl.y - 80, '碎片集滿！!換 編號 換指定造型', '#ffd34a');
+      } else {
+        own.own.push(i); own.cur = i;
+        sl.setSkin(i, true);
+        text = '造型「' + G.skins[i].name + '」';
+        this.banner2('🌟 ' + sl.name + ' 抽到傳說造型「' + G.skins[i].name + '」！', 6);
+      }
       this.writeStore(C.skinKey, this.skins);
-      text = '造型「' + G.skins[i].name + '」';
-      this.banner2('🌟 ' + sl.name + ' 抽到傳說造型「' + G.skins[i].name + '」！', 6);
     }
     const color = { common: '#ffffff', rare: '#8ad0ff', epic: '#d0a0ff', legend: '#ffd34a' }[tier];
-    this.floatText(sl.x, sl.y - 60, '🎰 ' + text.split('（')[0], color, 18);
-    if (tier !== 'legend') this.log('🎰 ' + sl.name + ' 抽到 ' + text);
+    return { tier, text, color };
+  }
+
+  // !捐：捐 10 分鐘收入給王之雕像，拿 5 分鐘經驗
+  cmdDonate(sl) {
+    if (!sl) return;
+    const amt = sl.income(NV.CONFIG.statueCmdMin);
+    if (sl.gold < amt) return this.floatText(sl.x, sl.y - 50, '金幣不夠（要 ' + amt + '）', '#ffb0a0');
+    this.village.donate(sl, amt);
+    this.floatText(sl.x, sl.y - 50, '👑 捐了 ' + NV.fmtNum(amt) + ' 金幣', '#ffd34a');
+  }
+
+  skinOf(sl) { return this.skins[sl.id] || (this.skins[sl.id] = { own: [], cur: -1, frag: 0 }); }
+
+  // !換 編號：造型碎片集滿換指定造型
+  cmdSkinTrade(sl, n) {
+    if (!sl) return;
+    const G = NV.GACHA, own = this.skinOf(sl);
+    const say = (t, c = '#ffb0a0') => this.floatText(sl.x, sl.y - 50, t, c);
+    if ((own.frag || 0) < G.fragNeed) return say('造型碎片 ' + (own.frag || 0) + '/' + G.fragNeed);
+    const i = n - 1;
+    if (!G.skins[i]) return say('造型編號 1~' + G.skins.length);
+    if (own.own.includes(i)) return say('已經有「' + G.skins[i].name + '」了');
+    own.frag -= G.fragNeed; own.own.push(i); own.cur = i;
+    sl.setSkin(i, true);
+    this.writeStore(NV.CONFIG.skinKey, this.skins);
+    this.banner2('🌟 ' + sl.name + ' 用碎片換到造型「' + G.skins[i].name + '」！', 6);
   }
 
   // !造型 編號：換成抽到過的造型，0 換回原本
