@@ -1,5 +1,5 @@
 // 整局節奏模擬：N 隻假觀眾從 Lv1 開始玩 H 小時，自動轉職、買裝、換區、投票、召喚頭目
-// 用法：node tools/season.js [人數=10] [小時=25]（PIKA=44 改假觀眾挑戰皮卡卡的中位數等級，預設 45）
+// 用法：node tools/season.js [人數=10] [小時=25]（WAITGEAR=1 頭目輸了先刷裝備再打；PIKA=44 改假觀眾挑戰皮卡卡的中位數等級，預設 45）
 // 觀眾分佈照泥球台上（2026-12-09）：30% 活躍（每 5 分鐘講話、每 10 分鐘做決定）、50% 半活躍（每 30 分鐘左右連講 2～3 句並做決定）、
 // 20% 潛水（每 60 分鐘左右才下一次指令）。環境變數 ALL=active 可改成全部活躍。升級節奏（hit/JSON）看半活躍組（一般觀眾）的中位數，HIT=active 改看活躍組。
 const { chromium } = require('playwright');
@@ -12,7 +12,7 @@ const path = require('path');
   p.on('console', (m) => console.log(m.text()));
   await p.goto('file://' + path.resolve(__dirname, '../index.html'));
   await p.waitForFunction(() => window.NV && NV.scene && NV.scene.village);
-  const r = await p.evaluate(([N, H, ALL, PIKA, PIKATEST, PIKAREPS, NODONATE, HITGROUP, PIKAHP, NOSPECIAL, PIKAN, CFG]) => {
+  const r = await p.evaluate(([N, H, ALL, PIKA, PIKATEST, PIKAREPS, NODONATE, HITGROUP, PIKAHP, NOSPECIAL, PIKAN, CFG, WAITGEAR]) => {
     const s = NV.scene, U = NV.util, C = NV.CONFIG; s.game.loop.sleep();
     Object.assign(C, CFG);   // CFG='{"pikaThunderMul":3}' 可暫時蓋 config
     // 特殊食物／藥水購買次數（第五輪）
@@ -64,7 +64,7 @@ const path = require('path');
     NV.Slime.prototype.setState = function (st) { if (st === 'ghost') D++; return o.call(this, st); };
     const oe = NV.BossFight.prototype.end;
     // 第七輪：每場頭目戰記錄參戰者等級、裝備、職業、倒地招式
-    const BF = [];
+    const BF = [], LOST = {};
     const ohu = NV.BossFight.prototype.hurt;
     NV.BossFight.prototype.hurt = function (x, raw, m) {
       const r = ohu.call(this, x, raw, m);
@@ -82,6 +82,7 @@ const path = require('path');
         sec: Math.round(s.rt - (this.endAt - C.bossTimeLimitSec)), enraged: this.enraged,
         lv: f.map((x) => x.level), eq: f.map((x) => C.equipTiers[Math.min(...NV.EQUIP_SLOTS.map((q) => x.equip[q]))] || 0),
         kind: f.map((x) => x.kind[0]), jobs: f.map((x) => x.job), alive: f.filter((x) => x.alive).length, dk: this._dk || {} });
+      LOST[this.def.zone] = !won;
       return oe.call(this, won);
     };
     // 寶物掉落統計：各區「人在該區的時間」與掉到的寶物數
@@ -198,6 +199,12 @@ const path = require('path');
           for (const bd of NV.BOSSES.slice().reverse()) {
             // 皮卡卡（12-09 第四輪）：實台沒有等級限制，假觀眾中位數 Lv45 就去挑戰（PIKA=等級 可改）
             const need = bd.zone === 3 ? PIKA : bd.lv - 2;
+            // 第八輪 WAITGEAR=1：這隻頭目輸過，就等全隊裝備（最低部位）中位數升到頭目等級階（艾比可 20、千松雷 35、皮卡卡 45）再打；鍛造屋上限較低就等到鍛造屋上限
+            if (WAITGEAR && LOST[bd.zone]) { let want = bd.zone === 3 ? 45 : Math.floor(bd.lv / 5) * 5;
+              // 鍛造屋升級要的頭目素材就是這隻頭目掉的（千松雷 35 階要鍛造屋 3 級，而那要千松雷的殼）：只等到鍛造屋目前上限，免得卡死
+              if (NV.BUILDING_DEFS.find((d) => d.key === 'smithy').boss === bd.material) want = Math.min(want, C.smithyCap[s.village.level('smithy')] || 0);
+              const eqm = U.median([...s.slimes.values()].map((x) => C.equipTiers[Math.min(...NV.EQUIP_SLOTS.map((q) => x.equip[q]))] || 0));
+              if (eqm < want) continue; }
             if (NV.ZONES[bd.zone - 1].unlocked && lv >= need) { if (!NOSPECIAL) for (const x of s.slimes.values()) if (x.kind !== 'lurk' && x.gold > x.income(60)) x.buySpecial('詛咒', true, 'potion'); s.bossMgr.start(bd.zone); events.push(T() + 'h 召喚 ' + bd.short + '（活躍中位數 Lv' + Math.floor(lv) + '）'); break; }
           }
         }
@@ -266,7 +273,7 @@ const path = require('path');
       final: list.map((x) => NV.JOBS[x.job].name + x.level).join(' '), storage: s.village.storage, levels: s.village.levels,
       gold: list.map((x) => x.gold).join(' '), equip: list.map((x) => Object.values(x.equip).join('')).join(' ') };
   }, [N, H, process.env.ALL || '', parseInt(process.env.PIKA || '45', 10),
-    (process.env.PIKATEST || '').split(',').filter(Boolean).map(Number), parseInt(process.env.PIKAREPS || '4', 10), !!process.env.NODONATE, process.env.HIT || 'semi', (process.env.PIKAHP || '').split(',').filter(Boolean).map(Number), !!process.env.NOSPECIAL, (process.env.PIKAN || '').split(',').filter(Boolean).map(Number), JSON.parse(process.env.CFG || '{}')]);
+    (process.env.PIKATEST || '').split(',').filter(Boolean).map(Number), parseInt(process.env.PIKAREPS || '4', 10), !!process.env.NODONATE, process.env.HIT || 'semi', (process.env.PIKAHP || '').split(',').filter(Boolean).map(Number), !!process.env.NOSPECIAL, (process.env.PIKAN || '').split(',').filter(Boolean).map(Number), JSON.parse(process.env.CFG || '{}'), !!process.env.WAITGEAR]);
   const marks = [5, 10, 15, 20, 25, 30, 32, 35, 40, 45, 50];
   console.log('中位數等級到達時間（小時）：' + marks.map((L) => 'Lv' + L + '=' + (r.hit[L] ?? '-')).join('  '));
   console.log(r.events.join('\n'));
