@@ -27,15 +27,18 @@ const path = require('path');
     const ZT = {};       // 觀眾 → 各區打怪秒數
     const oam = NV.Village.prototype.addMaterial;
     NV.Village.prototype.addMaterial = function (k, n, sl) {
+      if (k === 'dice' && n > 0) DICE.push([T(), n]);
       if (k === 'wood') { const st = new Error().stack.split('\n')[2] || ''; const f = /at (?:\S+\.)?(\w+)/.exec(st); const key = f ? f[1] : '?'; WOOD.src[key] = (WOOD.src[key] || 0) + n; }
       return oam.call(this, k, n, sl);
     };
     const obu = NV.Village.prototype.build;
     NV.Village.prototype.build = function (key) {
       const before = this.storage.wood; const r = obu.call(this, key);
+      if (r) BLD.push([T(), key, this.levels[key]]);
       if (r) { const used = before - this.storage.wood; if (used > 0) WOOD.use[key + ' ' + this.levels[key] + '級'] = (WOOD.use[key + ' ' + this.levels[key] + '級'] || 0) + used; }
       return r;
     };
+    const DICE = [], BLD = [];   // 第七輪：冥言骰取得時間、建築升級時間
     const DSRC = {};   // 倒地來源：每小時 × 戰鬥種類
     NV.Slime.prototype.takeDamage = function (d) {
       const c = this.choco, b = this.battle; const r = otd.call(this, d); if (c && !this.choco) chocoUsed++;
@@ -199,8 +202,8 @@ const path = require('path');
     if (PIKATEST.length) {
       events.push('---- 以下是皮卡卡測試 ----');
       const pk = NV.BOSSES[2], hp0 = pk.hpMul;
-      for (const PN of (PIKAN.length ? PIKAN : [N])) for (const HP of (PIKAHP.length ? PIKAHP : [hp0])) for (const L of PIKATEST) for (let k = 0; k < PIKAREPS; k++) {
-        pk.hpMul = HP;
+      for (const MUL of (C._pikaMul || [C.pikaThunderMul])) for (const PN of (PIKAN.length ? PIKAN : [N])) for (const HP of (PIKAHP.length ? PIKAHP : [hp0])) for (const L of PIKATEST) for (let k = 0; k < PIKAREPS; k++) {
+        pk.hpMul = HP; C.pikaThunderMul = MUL;
         if (s.events.cur) s.events.end(true);
         for (const x of s.slimes.values()) {
           if (!x.alive) x.revive(1);
@@ -214,11 +217,11 @@ const path = require('path');
         if (!NOSPECIAL) [...s.slimes.values()].slice(0, PN).forEach((x) => { if (x.kind !== 'lurk') { x.gold = Math.max(x.gold, x.income(60)); x.buySpecial('詛咒', true, 'potion'); } });
         s.refreshStats();
         s.bossMgr.cooldownUntil = 0;
-        let res = null; s.showBossResult = (r) => { res = { won: r.won, n: r.n, left: Math.round(s.bossHpLeft * 100) }; };
+        let res = null; s.showBossResult = (r) => { res = { won: r.won, n: r.n, left: Math.round(s.bossHpLeft * 100), alive: [...s.slimes.values()].slice(0, PN).filter((x) => x.alive).length }; };
         const t0 = s.rt; s.bossMgr.force(3);
         let guard = 0;
         while ((s.boss || !res) && guard < 20 * 60 * 10) { s.update(t, step); t += step; guard++; }
-        pika.push({ PN, L, HP, ...(res || { won: false, left: -1 }), min: +((s.rt - t0) / 60).toFixed(1) });
+        pika.push({ MUL, PN, L, HP, ...(res || { won: false, left: -1 }), min: +((s.rt - t0) / 60).toFixed(1) });
         for (let i = 0; i < 1200; i++) { s.update(t, step); t += step; }   // 休息 2 分鐘再打下一場
       }
     }
@@ -226,6 +229,11 @@ const path = require('path');
     const tr = [1, 2, 3].map((z) => '區' + z + ' 人在區內 ' + (zoneSec[z] / 3600).toFixed(1) + ' 小時：區域寶物 ' + drops.zone[z]
       + '（每 ' + (drops.zone[z] ? Math.round(zoneSec[z] / 60 / drops.zone[z]) : '-') + ' 分一個）、不限區 ' + drops.any[z]
       + '（每 ' + (drops.any[z] ? Math.round(zoneSec[z] / 60 / drops.any[z]) : '-') + ' 分一個）').join('\n') + '\n頭目寶物 ' + drops.boss + '、其他來源 ' + drops.other;
+    const maxSum = NV.BUILDING_DEFS.reduce((a, d) => a + d.max, 0);
+    const R7 = { DICE, BLD, maxSum, defs: NV.BUILDING_DEFS.map((d) => [d.key, d.name, d.max]),
+      ends: [...s.slimes.values()].map((x) => ({ kind: x.kind, job: x.job, lv: x.level, treasures: x.treasures, relic: x.relic, talents: x.talents })),
+      statue: s.village.statueStage(), DG, H, N };
+    events.push('R7 ' + JSON.stringify(R7));
     events.push('事件次數 ' + JSON.stringify(evs));
     events.push('倒地來源（每小時） ' + JSON.stringify(DSRC));
     events.push('ANALYSIS ' + JSON.stringify({ ST, BANDS, GEAR, WOOD, ZT: Object.values(ZT), earn }));
@@ -253,9 +261,10 @@ const path = require('path');
   if (r.pika.length) {
     console.log('皮卡卡測試：');
     const byL = {};
-    for (const x of r.pika) { const k = x.PN + '人 血' + x.HP + ' Lv' + x.L; (byL[k] = byL[k] || []).push(x); }
+    for (const x of r.pika) { const k = '×' + x.MUL + ' ' + x.PN + '人 血' + x.HP + ' Lv' + x.L; (byL[k] = byL[k] || []).push(x); }
     for (const L in byL) console.log(L + ' 勝 ' + byL[L].filter((x) => x.won).length + '/' + byL[L].length + '　' + byL[L].map((x) => (x.won ? '勝' : '敗 剩' + x.left + '%') + ' ' + x.min + '分 ' + x.n + '人').join('、'));
   }
   if (process.env.JSON) console.log('JSON ' + JSON.stringify(r.hit));
+  console.log('PIKA ' + JSON.stringify(r.pika));
   await b.close();
 })();

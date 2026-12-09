@@ -109,7 +109,7 @@ NV.CONFIG = {
   // 經驗分成權重（第五輪）：補血 ×3、buff ×1
   expHealWeight: 3, expBuffWeight: 1, expTankWeight: 2,
   expShareEqual: 0.5,    // 第六輪：經驗 50% 平分＋50% 照貢獻
-  thiefCount: 5, thiefLvAdd: 2, thiefAtkMul: 1.2, thiefHpPerDefender: 13, thiefReward: 30, thiefSteal: 0.05,
+  thiefCount: 5, thiefLvAdd: 2, thiefAtkMul: 1.2, thiefHpPerDefender: 15, thiefReward: 30, thiefSteal: 0.05,
   choiceMin: 15,
   rerollMinutes: 5,            // 洗天賦：身上每 1 個天賦多 5 分鐘收入
 
