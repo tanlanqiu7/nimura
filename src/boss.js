@@ -234,7 +234,7 @@ NV.BossFight = class extends NV.Battle {
       case 3: // 皮卡卡
         if (this.t.a >= 12) {
           this.t.a = 0; this.shout('雷霆審判！');
-          U.shuffle(all()).slice(0, 3).forEach((x) => this.hurt(x, m.atk * 2, m));
+          U.shuffle(all()).slice(0, 4).forEach((x) => this.hurt(x, m.atk * 4, m));   // 第五輪：傷害×2、劈中 4 人
         }
         if (this.t.b >= 30) { this.t.b = 0; this.rollDice(); }
         if (!this.fruitUsed && m.hp / m.maxHp <= 0.2) {
@@ -248,7 +248,7 @@ NV.BossFight = class extends NV.Battle {
     const U = NV.util, s = this.scene, now = s.gt, m = this.boss;
     const n = U.randInt(1, 6);
     const all = this.members;
-    const text = ['', '全體攻擊 +30%', '全體回 30% 血', '頭目暈 5 秒', '全體受傷 +30%', '清掉我方 buff', '召喚 2 隻神聖鼠人'][n];
+    const text = ['', '全體攻擊 +30%', '全體回 30% 血', '頭目暈 5 秒', '全體受傷 +50%', '清掉我方 buff', '召喚 2 隻神聖鼠人'][n];
     this.shout('🎲 ' + n + '：' + text);
     if (n === 1) all.forEach((x) => { x.buffs.diceAtk = { until: now + 15 }; });
     if (n === 2) all.forEach((x) => x.heal(x.stats.maxHp * 0.3));

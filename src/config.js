@@ -29,7 +29,10 @@ NV.CONFIG = {
     204240, 122310, 68660, 134910, 149860, 36910, 88190, 287900, 22510, 39930,
     369320, 24890, 40230, 639710, 40300, 17450, 405130, 239980, 55670,
   ],
-  expToNext: (lv) => NV.CONFIG.expTable[lv - 1] || Infinity,
+  // 第五輪：Lv5～20 這段升級需求 ×earlyExpMul（約 −18%），後期不動；planMinPerLevel 同步縮，「N 分鐘經驗」的獎勵不變
+  earlyExpMul: 0.82, earlyExpFrom: 5, earlyExpTo: 19,
+  earlyMul: (lv) => (lv >= NV.CONFIG.earlyExpFrom && lv <= NV.CONFIG.earlyExpTo ? NV.CONFIG.earlyExpMul : 1),
+  expToNext: (lv) => (NV.CONFIG.expTable[lv - 1] || Infinity) * NV.CONFIG.earlyMul(lv),
   baseStats: (lv) => ({
     maxHp: 60 + 14 * (lv - 1),
     atk: 10 + 2.6 * (lv - 1),
@@ -45,7 +48,7 @@ NV.CONFIG = {
     44.7, 43.4, 42.2, 41.0, 40.0, 38.9, 37.9, 37.0, 36.1, 35.8,
     35.5, 35.4, 35.3, 35.3, 35.4, 35.5, 35.8, 36.1, 36.4,
   ],
-  expPerMin: (lv) => NV.CONFIG.expToNext(Math.min(lv, 49)) / NV.CONFIG.planMinPerLevel[Math.min(lv, 49) - 1],
+  expPerMin: (lv) => NV.CONFIG.expToNext(Math.min(lv, 49)) / (NV.CONFIG.planMinPerLevel[Math.min(lv, 49) - 1] * NV.CONFIG.earlyMul(Math.min(lv, 49))),
 
   // 晚加入追趕：倍率 = 1 + 0.2 ×（中位數等級 − 自己等級），最高 5 倍
   catchUpPerLevel: 0.2,
@@ -100,7 +103,9 @@ NV.CONFIG = {
   goldenHits: 30,              // 金色薯來姆被打幾下會倒（每下給 1 分鐘收入）
   // 倉庫小偷：等級＝中位數 +2、攻擊 1.2 倍；血量隨回村防守人數（每人 thiefHpPerDefender 倍同級小怪血量，5 隻平分）
   thiefMinMedian: 10,          // 中位數等級到這裡以後才會隨機出現（主播 !事件 不受限）
-  thiefCount: 5, thiefLvAdd: 2, thiefAtkMul: 1.2, thiefHpPerDefender: 15, thiefReward: 30, thiefSteal: 0.05,
+  // 經驗分成權重（第五輪）：補血 ×3、buff ×1
+  expHealWeight: 3, expBuffWeight: 1,
+  thiefCount: 5, thiefLvAdd: 2, thiefAtkMul: 1.2, thiefHpPerDefender: 12, thiefReward: 30, thiefSteal: 0.05,
   choiceMin: 15,
   rerollMinutes: 5,            // 洗天賦：身上每 1 個天賦多 5 分鐘收入
 

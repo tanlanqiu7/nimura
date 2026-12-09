@@ -14,7 +14,7 @@ NV.monsterStats = (lv, kind, fierce) => ({
 // 技能數值（倍率是「攻擊力 ×」）。改這裡就能調平衡。
 NV.SKILL_FX = {
   shield:     { dur: 5, reduce: 0.5 },                 // 舉盾：自身減傷
-  charge:     { mul: 1.4, stun: 1.5 },                 // 衝鋒：衝向血最多的怪，暈眩；開場先放
+  charge:     { mul: 1.0, stun: 1.5 },                 // 衝鋒：衝向血最多的怪，暈眩；開場先放
   holyShield: { dur: 15, shield: 0.3, regen: 0.02, counter: 3.6 },  // 聖盾：護盾 30% 最大血、每秒回 2%，期間被打反擊 防禦×3.6
   whirl:      { mul: 1.2 },                            // 旋風斬：全體
   lastStand:  { max: 0.3 },                            // 背水
@@ -109,11 +109,23 @@ NV.Battle = class {
 
   st(sl) {
     let o = this.stat.get(sl);
-    if (!o) { o = { dmg: 0, tank: 0, heal: 0 }; this.stat.set(sl, o); }
+    if (!o) { o = { dmg: 0, tank: 0, heal: 0, buff: 0 }; this.stat.set(sl, o); }
     return o;
   }
 
-  contribOf(sl) { const o = this.st(sl); return o.dmg + o.tank + o.heal; }
+  // 第五輪：補血權重 ×expHealWeight；buff（光環減傷、暈眩／冰凍擋下的傷害）也算貢獻
+  contribOf(sl) {
+    const o = this.st(sl), C = NV.CONFIG;
+    return o.dmg + o.tank + o.heal * (C.expHealWeight || 1) + o.buff * (C.expBuffWeight || 1);
+  }
+
+  // 控場算 buff 貢獻：怪被定住期間少打的傷害（只算新增的秒數）
+  creditStun(sl, m, until) {
+    const now = this.scene.gt;
+    const add = until - Math.max(now, m.frozenUntil || 0);
+    if (add <= 0) return;
+    this.st(sl).buff += m.atk * add / (m.atkInterval || 2);
+  }
 
   addSlime(sl) {
     if (this.done || this.slimes.includes(sl)) return;
@@ -202,10 +214,16 @@ NV.Battle = class {
     if (sl.wears(22) && Math.random() < 0.1) { s.floatText(sl.x, sl.y - 24, '免疫', '#bfe6ff', 14); return 0; }
     let def = sl.stats.def * sl.dynDef();
     const aura = this.auraBonus(sl);
-    if (aura) def *= 1 + aura;
+    if (aura) {
+      // 光環擋下的傷害算給牧師當 buff 貢獻
+      const priests = this.members.filter((x) => x.has('aura'));
+      const saved = def * aura * 0.5 / priests.length;
+      priests.forEach((p) => { this.st(p).buff += saved; });
+      def *= 1 + aura;
+    }
     let dmg = raw * U.rand(0.9, 1.1) - def * 0.5;
     if (sl.buff('shield')) dmg *= 1 - FX.shield.reduce;
-    if (sl.buff('diceHurt')) dmg *= 1.3;
+    if (sl.buff('diceHurt')) dmg *= 1.5;
     dmg *= sl.dynHurt();
     dmg = Math.max(1, Math.round(dmg));
     this.st(sl).tank += dmg;
@@ -286,7 +304,7 @@ NV.Battle = class {
         const m = this.aliveMonsters.reduce((a, b) => (b.hp > a.hp ? b : a));
         this.scene.tweens.add({ targets: sl.gfx, x: Math.max(0, m.x - sl.x - 20), duration: 120, yoyo: true });
         this.hit(sl, m, FX.charge.mul, { skill: 1 });
-        if (m.hp > 0) m.frozenUntil = Math.max(m.frozenUntil, now + FX.charge.stun);
+        if (m.hp > 0) { this.creditStun(sl, m, now + FX.charge.stun); m.frozenUntil = Math.max(m.frozenUntil, now + FX.charge.stun); }
         return true;
       }
       case 'holyShield':
@@ -313,7 +331,7 @@ NV.Battle = class {
       case 'blizzard':
         this.aliveMonsters.forEach((m) => {
           this.hit(sl, m, FX.blizzard.mul, { skill: 1 });
-          if (Math.random() < FX.blizzard.freeze) m.frozenUntil = now + FX.blizzard.freezeSec;
+          if (m.hp > 0 && Math.random() < FX.blizzard.freeze) { this.creditStun(sl, m, now + FX.blizzard.freezeSec); m.frozenUntil = now + FX.blizzard.freezeSec; }
         });
         return true;
       case 'heal': {

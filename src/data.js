@@ -100,7 +100,7 @@ NV.JOBS = {
   archer:   { name: '弓箭手', icon: '🏹', tier: 1, weapon: 'bow',    hp: 0.9,  atk: 1.0,  def: 0.9, next: ['ranger', 'hunter'] },
   scholar:  { name: '學者',   icon: '📖', tier: 1, weapon: 'staff',  hp: 0.85, atk: 1.0,  def: 0.85, next: ['wizard', 'priest'] },
   rogue:    { name: '盜賊',   icon: '🗡', tier: 1, weapon: 'dagger', hp: 0.95, atk: 1.0,  def: 0.9, dodge: 0.08, front: true, next: ['assassin', 'ninja'] },
-  knight:   { name: '騎士',   icon: '🛡', tier: 2, base: 'guard',   weapon: 'sword',  hp: 1.45, atk: 1.15,  def: 1.6, front: true },
+  knight:   { name: '騎士',   icon: '🛡', tier: 2, base: 'guard',   weapon: 'sword',  hp: 1.45, atk: 1.05,  def: 1.6, front: true },
   warrior:  { name: '戰士',   icon: '⚔', tier: 2, base: 'guard',   weapon: 'sword',  hp: 1.3,  atk: 1.0, def: 1.3, front: true },
   ranger:   { name: '遊俠',   icon: '🏹', tier: 2, base: 'archer',  weapon: 'bow',    hp: 0.972, atk: 1.0, def: 0.972 },   // HP、防禦 +8%（12-09）
   hunter:   { name: '獵手',   icon: '🎯', tier: 2, base: 'archer',  weapon: 'bow',    hp: 0.972, atk: 1.0, def: 0.972 },

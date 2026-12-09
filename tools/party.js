@@ -46,13 +46,12 @@ const path = require('path');
         NV.Battle.prototype.killMonster = function (m, killer) {
           const mem = this.members;
           if (!m.dead && mem.length > 1) {
-            const tot = { dmg: 0, tank: 0, heal: 0 };
-            for (const x of mem) { const o = this.st(x); tot.dmg += o.dmg; tot.tank += o.tank; tot.heal += o.heal; }
-            const all = tot.dmg + tot.tank + tot.heal || 1;
+            const C = NV.CONFIG, hw = C.expHealWeight || 1, bw = C.expBuffWeight || 1;
+            const all = mem.reduce((a, x) => a + this.contribOf(x), 0) || 1;
             for (const x of mem) {
-              const o = this.st(x), e = (SH[x.job] = SH[x.job] || { n: 0, share: 0, dmg: 0, tank: 0, heal: 0 });
+              const o = this.st(x), e = (SH[x.job] = SH[x.job] || { n: 0, share: 0, dmg: 0, tank: 0, heal: 0, buff: 0 });
               e.n++; e.share += this.expShare(x, mem) * mem.length;
-              e.dmg += o.dmg / all; e.tank += o.tank / all; e.heal += o.heal / all;
+              e.dmg += o.dmg / all; e.tank += o.tank / all; e.heal += o.heal * hw / all; e.buff += (o.buff || 0) * bw / all;
             }
           }
           return ok2.call(this, m, killer);
@@ -76,11 +75,11 @@ const path = require('path');
         return { SH, expH: exp / MIN * 60, deathsH: dsum / list.length / MIN * 60, kites: K / list.length / MIN * 60, killsMin: kills / MIN, per, D };
       }, [jobs, L, zone, MIN, JSON.parse(process.env.CFG || '{}')]);
       for (const k of Object.keys(acc)) acc[k] += r[k] / REPS;
-      for (const j in r.SH) { const e = r.SH[j], a = (sh[j] = sh[j] || { share: 0, dmg: 0, tank: 0, heal: 0 }); for (const k in a) a[k] += e[k] / e.n / REPS; }
+      for (const j in r.SH) { const e = r.SH[j], a = (sh[j] = sh[j] || { share: 0, dmg: 0, tank: 0, heal: 0, buff: 0 }); for (const k in a) a[k] += e[k] / e.n / REPS; }
       for (const j in r.per) { per[j] = (per[j] || 0) + r.per[j].reduce((a, b) => a + b, 0) / r.per[j].length / REPS; pd[j] = (pd[j] || 0) + (r.D[j] || 0) / r.per[j].length / MIN * 60 / REPS; }
     }
     console.log(comp.padEnd(48) + ' 經驗/時 ' + Math.round(acc.expH) + '　倒地/時/隻 ' + acc.deathsH.toFixed(2) + '　後退/時/隻 ' + Math.round(acc.kites) + '　殺/分 ' + acc.killsMin.toFixed(2));
-    if (Object.keys(sh).length > 1) console.log('    分成（1＝平均分；括號是佔全隊 傷害/承傷/補血 的比例）' + Object.keys(sh).map((j) => j + ' ' + sh[j].share.toFixed(2) + '（' + [sh[j].dmg, sh[j].tank, sh[j].heal].map((v) => Math.round(v * 100) + '%').join('/') + '）').join('  '));
+    if (Object.keys(sh).length > 1) console.log('    分成（1＝平均分；括號是佔全隊 傷害/承傷/補血/buff 的比例，已乘權重）' + Object.keys(sh).map((j) => j + ' ' + sh[j].share.toFixed(2) + '（' + [sh[j].dmg, sh[j].tank, sh[j].heal, sh[j].buff].map((v) => Math.round(v * 100) + '%').join('/') + '）').join('  '));
     if (Object.keys(per).length > 1) console.log('    各職業 ' + Object.keys(per).map((j) => j + ' ' + Math.round(per[j]) + '（倒 ' + pd[j].toFixed(2) + '）').join('  '));
   }
   await b.close();
