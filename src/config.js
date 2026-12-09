@@ -173,11 +173,11 @@ NV.CONFIG = {
   bossGatherRatio: 0.8,
   bossActiveSec: 3600,                      // 1 小時內有講話才算活躍、會去集合
   bossTimeLimitSec: 300,                    // 戰鬥限時
-  // 第七輪：頭目人數分檔（血量照人數加以後再乘檔位係數）。[人數上限, 係數]，最後一檔 999＝以上都算
+  // 第七輪：頭目人數分檔（血量照人數加以後再乘檔位係數；三隻頭目共用，太難太易就改該頭目的 hpMul）。召喚要 3 人，第一檔就是 3 人。[人數上限, 係數]，最後一檔 999＝以上都算
   bossTiers: [[3, 0.55], [6, 0.75], [9, 1.15], [999, 1.35]],
   bossTier: (n) => {
     const T = NV.CONFIG.bossTiers; let lo = 1;
-    for (const [hi, mul] of T) { if (n <= hi) return { lo, hi, mul, label: hi >= 999 ? lo + ' 人以上' : lo + '～' + hi + ' 人' }; lo = hi + 1; }
+    for (const [hi, mul] of T) { if (n <= hi) return { lo, hi, mul, label: lo === 1 ? hi + ' 人' : hi >= 999 ? lo + ' 人以上' : lo + '～' + hi + ' 人' }; lo = hi + 1; }
     return { lo: 1, hi: 999, mul: 1, label: '' };
   },
   bossHpPerPlayer: 18,                      // 頭目血量＝同等級小怪 × 這個 × 參加人數（至少 3 人）
