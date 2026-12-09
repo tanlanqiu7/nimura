@@ -217,9 +217,9 @@ NV.BossFight = class extends NV.Battle {
       case 2: // 千松雷
         if (this.shellUntil > now) m.hp = Math.min(m.maxHp, m.hp + m.maxHp * C.shellHeal * dt);
         if (!this.enraged && this.t.a >= C.shellEvery) { this.t.a = 0; this.shellUntil = now + C.shellSec; this.shout('膽小雷（縮殼）'); }
-        if (this.t.b >= 20) {
+        if (this.t.b >= C.roarEvery) {
           this.t.b = 0; this.shout('蝸雷亂吼！');
-          all().forEach((x) => { this.hurt(x, m.atk * 0.6, m); x.buffs.stun = { until: now + 2 }; });
+          all().forEach((x) => { if (C.roarMul) this.hurt(x, m.atk * C.roarMul, m); if (C.roarStun) x.buffs.stun = { until: now + C.roarStun }; });
         }
         if (!this.enraged && m.hp / m.maxHp < 0.25) { this.enraged = true; this.shellUntil = 0; this.shout('狂暴小雷！！'); }
         if (this.enraged) {

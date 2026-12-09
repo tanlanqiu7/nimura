@@ -31,7 +31,7 @@ NV.CONFIG = {
   ],
   // 第五輪：Lv5～20 這段升級需求 ×earlyExpMul（約 −18%），後期不動；planMinPerLevel 同步縮，「N 分鐘經驗」的獎勵不變
   earlyExpMul: 0.82, earlyExpFrom: 5, earlyExpTo: 19,
-  lateExpMul: 0.9, lateExpFrom: 30,   // 第六輪：Lv30 以後升級需求 −10%（目標一般觀眾 25 小時 Lv46～47）
+  lateExpMul: 0.75, lateExpFrom: 30,   // 第七輪：Lv30 以後升級需求 ×0.75（原 ×0.9；目標一般觀眾 25 小時 Lv46～47）
   earlyMul: (lv) => (lv >= NV.CONFIG.earlyExpFrom && lv <= NV.CONFIG.earlyExpTo ? NV.CONFIG.earlyExpMul : lv >= NV.CONFIG.lateExpFrom ? NV.CONFIG.lateExpMul : 1),
   expToNext: (lv) => (NV.CONFIG.expTable[lv - 1] || Infinity) * NV.CONFIG.earlyMul(lv),
   baseStats: (lv) => ({
@@ -181,6 +181,7 @@ NV.CONFIG = {
     return { lo: 1, hi: 999, mul: 1, label: '' };
   },
   // 千松雷縮殼：每 shellEvery 秒縮 shellSec 秒，期間受傷 ×shellDmg、每秒回 shellHeal 最大血量
+  roarEvery: 20, roarMul: 0.6, roarStun: 2,   // 千松雷蝸雷亂吼：每 roarEvery 秒打全體 攻擊×roarMul 並暈 roarStun 秒
   shellEvery: 30, shellSec: 8, shellDmg: 0.2, shellHeal: 0,   // 第七輪：縮殼不回血（原本每秒 1%），血量倍率維持 1.8
   bossHpPerPlayer: 18,                      // 頭目血量＝同等級小怪 × 這個 × 參加人數（至少 3 人）
   bossAtkMul: 2.6,
