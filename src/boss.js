@@ -164,7 +164,7 @@ NV.BossFight = class extends NV.Battle {
   }
 
   modifyMonsterDamage(m, dmg) {
-    if (m === this.boss && this.shellUntil > this.scene.gt) return dmg * 0.2;
+    if (m === this.boss && this.shellUntil > this.scene.gt) return dmg * NV.CONFIG.shellDmg;
     return dmg;
   }
 
@@ -173,7 +173,7 @@ NV.BossFight = class extends NV.Battle {
   }
 
   updateExtra(dt) {
-    const U = NV.util, s = this.scene, now = s.gt, m = this.boss;
+    const U = NV.util, C = NV.CONFIG, s = this.scene, now = s.gt, m = this.boss;
     if (!m || m.hp <= 0) return;
     const front = this.frontline();
     if (!front.length) return;
@@ -215,8 +215,8 @@ NV.BossFight = class extends NV.Battle {
         }
         break;
       case 2: // 千松雷
-        if (this.shellUntil > now) m.hp = Math.min(m.maxHp, m.hp + m.maxHp * 0.01 * dt);
-        if (!this.enraged && this.t.a >= 30) { this.t.a = 0; this.shellUntil = now + 8; this.shout('膽小雷（縮殼）'); }
+        if (this.shellUntil > now) m.hp = Math.min(m.maxHp, m.hp + m.maxHp * C.shellHeal * dt);
+        if (!this.enraged && this.t.a >= C.shellEvery) { this.t.a = 0; this.shellUntil = now + C.shellSec; this.shout('膽小雷（縮殼）'); }
         if (this.t.b >= 20) {
           this.t.b = 0; this.shout('蝸雷亂吼！');
           all().forEach((x) => { this.hurt(x, m.atk * 0.6, m); x.buffs.stun = { until: now + 2 }; });

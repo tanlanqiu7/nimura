@@ -180,6 +180,8 @@ NV.CONFIG = {
     for (const [hi, mul] of T) { if (n <= hi) return { lo, hi, mul, label: lo === 1 ? hi + ' 人' : hi >= 999 ? lo + ' 人以上' : lo + '～' + hi + ' 人' }; lo = hi + 1; }
     return { lo: 1, hi: 999, mul: 1, label: '' };
   },
+  // 千松雷縮殼：每 shellEvery 秒縮 shellSec 秒，期間受傷 ×shellDmg、每秒回 shellHeal 最大血量
+  shellEvery: 30, shellSec: 8, shellDmg: 0.2, shellHeal: 0,   // 第七輪：縮殼不回血（原本每秒 1%），血量倍率維持 1.8
   bossHpPerPlayer: 18,                      // 頭目血量＝同等級小怪 × 這個 × 參加人數（至少 3 人）
   bossAtkMul: 2.6,
   bossGoldMinutes: 30, bossExpMinutes: 20,  // 獎勵約等於打 N 分鐘
