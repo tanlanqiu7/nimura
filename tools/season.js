@@ -38,7 +38,7 @@ const path = require('path');
       if (r) { const used = before - this.storage.wood; if (used > 0) WOOD.use[key + ' ' + this.levels[key] + '級'] = (WOOD.use[key + ' ' + this.levels[key] + '級'] || 0) + used; }
       return r;
     };
-    const DICE = [], BLD = []; let SNAP14 = null;   // 14 小時（千松雷時期）的村子與寶物快照   // 第七輪：冥言骰取得時間、建築升級時間
+    const DICE = [], BLD = []; const SNAPS = {};   // 4 小時（艾比可時期）、14 小時（千松雷時期）的村子與寶物快照   // 第七輪：冥言骰取得時間、建築升級時間
     const DSRC = {};   // 倒地來源：每小時 × 戰鬥種類
     NV.Slime.prototype.takeDamage = function (d) {
       const c = this.choco, b = this.battle; const r = otd.call(this, d); if (c && !this.choco) chocoUsed++;
@@ -207,7 +207,7 @@ const path = require('path');
       if (s.village.vote && !s.village.vote.ballots.size) {
         for (const x of s.slimes.values()) s.village.castVote(x, U.randInt(1, 2));
       }
-      if (t === 14 * 3600 * 1000) SNAP14 = { levels: Object.assign({}, s.village.levels), statue: s.village.statueStage(), ends: [...s.slimes.values()].map((x) => ({ kind: x.kind, lv: x.level, treasures: Object.assign({}, x.treasures), relic: x.relic })) };
+      if (t === 4 * 3600 * 1000 || t === 14 * 3600 * 1000) SNAPS[t / 3600000] = { levels: Object.assign({}, s.village.levels), statue: s.village.statueStage(), ends: [...s.slimes.values()].map((x) => ({ kind: x.kind, lv: x.level, treasures: Object.assign({}, x.treasures), relic: x.relic })) };
       if (t % (3600 * 1000) === 0) {
         deaths.push(D - lastD); lastD = D;
         const st = s.village.storage, zs = {};
@@ -251,7 +251,7 @@ const path = require('path');
       + '（每 ' + (drops.zone[z] ? Math.round(zoneSec[z] / 60 / drops.zone[z]) : '-') + ' 分一個）、不限區 ' + drops.any[z]
       + '（每 ' + (drops.any[z] ? Math.round(zoneSec[z] / 60 / drops.any[z]) : '-') + ' 分一個）').join('\n') + '\n頭目寶物 ' + drops.boss + '、其他來源 ' + drops.other;
     const maxSum = NV.BUILDING_DEFS.reduce((a, d) => a + d.max, 0);
-    const R7 = { SNAP14, BF, DICE, BLD, maxSum, defs: NV.BUILDING_DEFS.map((d) => [d.key, d.name, d.max]),
+    const R7 = { SNAPS, SNAP14: SNAPS[14], BF, DICE, BLD, maxSum, defs: NV.BUILDING_DEFS.map((d) => [d.key, d.name, d.max]),
       ends: [...s.slimes.values()].map((x) => ({ kind: x.kind, job: x.job, lv: x.level, treasures: x.treasures, relic: x.relic, talents: x.talents })),
       statue: s.village.statueStage(), DG, H, N };
     events.push('R7 ' + JSON.stringify(R7));

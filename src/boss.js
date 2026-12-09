@@ -128,11 +128,12 @@ NV.BossFight = class extends NV.Battle {
     this.endAt = scene.rt + C.bossTimeLimitSec;
     this.t = { a: 0, b: 0, c: 0, d: 0 };       // 招式計時（遊戲秒）
     const n = Math.max(3, b.participants.size);
+    this.tier = C.bossTier(b.participants.size);   // 第七輪：人數分檔
     const base = NV.monsterStats(def.lv, { hpMul: 1, atkMul: 1 }, true);
     this.boss = this.addMonster({
       kind: { name: def.name, color: def.color }, lv: def.lv, label: def.name, isBoss: true, r: 44,
       x: z.arena.x + 60, y: z.arena.y,
-      stats: { maxHp: Math.round(base.maxHp * C.bossHpPerPlayer * n * (def.hpMul || 1)), atk: base.atk * C.bossAtkMul, atkInterval: 2.0, def: base.def },
+      stats: { maxHp: Math.round(base.maxHp * C.bossHpPerPlayer * n * (def.hpMul || 1) * this.tier.mul), atk: base.atk * C.bossAtkMul, atkInterval: 2.0, def: base.def },
     });
     this.boss.noReward = true;
     this.fruitUsed = false;
@@ -282,7 +283,7 @@ NV.BossFight = class extends NV.Battle {
     const top = (k) => fighters.slice().sort((a, b) => this.st(b)[k] - this.st(a)[k]).filter((x) => this.st(x)[k] > 0).slice(0, 3);
     const boards = { dmg: top('dmg'), tank: top('tank'), heal: top('heal') };
     const mvp = fighters.slice().sort((a, b) => this.contribOf(b) - this.contribOf(a))[0];
-    const result = { won, def, boards, mvp, stat: this.stat, n: fighters.length };
+    const result = { won, def, boards, mvp, stat: this.stat, n: fighters.length, hpLeft: Math.max(0, this.boss.hp / this.boss.maxHp), tier: this.tier };
     if (won) {
       const altar = s.village.level('altar'), AF = NV.BUILD_FX.altar;
       const bonus = 1 + AF.bonus[altar];

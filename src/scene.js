@@ -234,7 +234,7 @@ NV.MainScene = class extends Phaser.Scene {
     // 有事才往下展開：頭目召喚／集合（戰鬥中看上方血條）、建築投票
     const lines = [];
     const b = this.boss;
-    if (b && b.phase === 'gather') lines.push('👹 ' + b.def.short + ' 集合中 ' + b.arrived.size + '/' + b.participants.size);
+    if (b && b.phase === 'gather') { const tr = C.bossTier(b.participants.size); lines.push('👹 ' + b.def.short + ' 集合中 ' + b.arrived.size + '/' + b.participants.size + '（' + tr.label + '檔 血×' + tr.mul + '）'); }
     else if (!b) {
       const pend = [1, 2, 3].map((z) => [z, B.pendingCount(z)]).filter((x) => x[1] > 0);
       if (pend.length) lines.push('👹 召喚中 ' + pend.map(([z, n]) => NV.BOSSES[z - 1].short + ' ' + n + '/' + C.bossSummonNeed).join('、'));
@@ -268,7 +268,7 @@ NV.MainScene = class extends Phaser.Scene {
     g.fillStyle(0x5a2a20, 1).fillRect(x, 78, w, 20);
     g.fillStyle(f.shellUntil > this.gt ? 0x8ab0d0 : 0xe8604a, 1).fillRect(x, 78, w * r, 20);
     const left = Math.max(0, Math.ceil(f.endAt - this.rt));
-    this.bossText.setText(f.def.name + '　' + Math.ceil(r * 100) + '%　⏱ ' + Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0') + '　👥 ' + f.members.length);
+    this.bossText.setText(f.def.name + '　' + Math.ceil(r * 100) + '%　⏱ ' + Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0') + '　👥 ' + f.members.length + (f.tier ? '（' + f.tier.label + '檔 血×' + f.tier.mul + '）' : ''));
   }
 
   showBoard() {
@@ -290,7 +290,7 @@ NV.MainScene = class extends Phaser.Scene {
     bg.fillStyle(0x2a1d12, 0.92).fillRoundedRect(0, 0, 860, 420, 24);
     bg.lineStyle(4, 0xffe7a8, 1).strokeRoundedRect(0, 0, 860, 420, 24);
     const parts = [bg];
-    parts.push(this.add.text(430, 20, (r.won ? '🎉 擊敗 ' : '⌛ 沒打倒 ') + r.def.name, U.textStyle(34, '#ffe7a8')).setOrigin(0.5, 0));
+    parts.push(this.add.text(430, 20, (r.won ? '🎉 擊敗 ' : '⌛ 沒打倒 ') + r.def.name + (r.won ? '' : '（還剩 ' + Math.max(1, Math.ceil(r.hpLeft * 100)) + '% 血）'), U.textStyle(34, '#ffe7a8')).setOrigin(0.5, 0));
     if (r.mvp) parts.push(this.add.text(430, 70, '👑 MVP　' + r.mvp.name, U.textStyle(28, '#fff3b0')).setOrigin(0.5, 0));
     const col = (title, list, k, x) => {
       parts.push(this.add.text(x, 130, title, U.textStyle(24, '#ffe7a8')));
