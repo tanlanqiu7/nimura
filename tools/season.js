@@ -38,7 +38,7 @@ const path = require('path');
       if (r) { const used = before - this.storage.wood; if (used > 0) WOOD.use[key + ' ' + this.levels[key] + '級'] = (WOOD.use[key + ' ' + this.levels[key] + '級'] || 0) + used; }
       return r;
     };
-    const DICE = [], BLD = [];   // 第七輪：冥言骰取得時間、建築升級時間
+    const DICE = [], BLD = []; let SNAP14 = null;   // 14 小時（千松雷時期）的村子與寶物快照   // 第七輪：冥言骰取得時間、建築升級時間
     const DSRC = {};   // 倒地來源：每小時 × 戰鬥種類
     NV.Slime.prototype.takeDamage = function (d) {
       const c = this.choco, b = this.battle; const r = otd.call(this, d); if (c && !this.choco) chocoUsed++;
@@ -63,7 +63,27 @@ const path = require('path');
     let D = 0; const o = NV.Slime.prototype.setState;
     NV.Slime.prototype.setState = function (st) { if (st === 'ghost') D++; return o.call(this, st); };
     const oe = NV.BossFight.prototype.end;
-    NV.BossFight.prototype.end = function (won) { s.bossHpLeft = this.boss.hp / this.boss.maxHp; return oe.call(this, won); };
+    // 第七輪：每場頭目戰記錄參戰者等級、裝備、職業、倒地招式
+    const BF = [];
+    const ohu = NV.BossFight.prototype.hurt;
+    NV.BossFight.prototype.hurt = function (x, raw, m) {
+      const r = ohu.call(this, x, raw, m);
+      if (m && x.state === 'ghost' && !(this._dead || (this._dead = new Set())).has(x)) {
+        this._dead.add(x); const k = (Math.round(raw / m.atk * 10) / 10) + (this.enraged ? '狂' : '');
+        (this._dk = this._dk || {})[k] = (this._dk[k] || 0) + 1;
+      }
+      if (this.boss) this._minHp = Math.min(this._minHp ?? 1, this.boss.hp / this.boss.maxHp);
+      return r;
+    };
+    NV.BossFight.prototype.end = function (won) {
+      s.bossHpLeft = this.boss.hp / this.boss.maxHp;
+      const f = [...this.stat.keys()].filter((sl) => s.slimes.get(sl.id) === sl);
+      BF.push({ t: T(), boss: this.def.short, blv: this.def.lv, won, left: Math.round(s.bossHpLeft * 100), min: Math.round((this._minHp ?? 1) * 100),
+        sec: Math.round(s.rt - (this.endAt - C.bossTimeLimitSec)), enraged: this.enraged,
+        lv: f.map((x) => x.level), eq: f.map((x) => C.equipTiers[Math.min(...NV.EQUIP_SLOTS.map((q) => x.equip[q]))] || 0),
+        kind: f.map((x) => x.kind[0]), jobs: f.map((x) => x.job), alive: f.filter((x) => x.alive).length, dk: this._dk || {} });
+      return oe.call(this, won);
+    };
     // 寶物掉落統計：各區「人在該區的時間」與掉到的寶物數
     const zoneSec = { 1: 0, 2: 0, 3: 0 }, drops = { zone: { 1: 0, 2: 0, 3: 0 }, any: { 1: 0, 2: 0, 3: 0 }, boss: 0, other: 0 };
     const og = NV.Slime.prototype.giveTreasure;
@@ -187,6 +207,7 @@ const path = require('path');
       if (s.village.vote && !s.village.vote.ballots.size) {
         for (const x of s.slimes.values()) s.village.castVote(x, U.randInt(1, 2));
       }
+      if (t === 14 * 3600 * 1000) SNAP14 = { levels: Object.assign({}, s.village.levels), statue: s.village.statueStage(), ends: [...s.slimes.values()].map((x) => ({ kind: x.kind, lv: x.level, treasures: Object.assign({}, x.treasures), relic: x.relic })) };
       if (t % (3600 * 1000) === 0) {
         deaths.push(D - lastD); lastD = D;
         const st = s.village.storage, zs = {};
@@ -230,7 +251,7 @@ const path = require('path');
       + '（每 ' + (drops.zone[z] ? Math.round(zoneSec[z] / 60 / drops.zone[z]) : '-') + ' 分一個）、不限區 ' + drops.any[z]
       + '（每 ' + (drops.any[z] ? Math.round(zoneSec[z] / 60 / drops.any[z]) : '-') + ' 分一個）').join('\n') + '\n頭目寶物 ' + drops.boss + '、其他來源 ' + drops.other;
     const maxSum = NV.BUILDING_DEFS.reduce((a, d) => a + d.max, 0);
-    const R7 = { DICE, BLD, maxSum, defs: NV.BUILDING_DEFS.map((d) => [d.key, d.name, d.max]),
+    const R7 = { SNAP14, BF, DICE, BLD, maxSum, defs: NV.BUILDING_DEFS.map((d) => [d.key, d.name, d.max]),
       ends: [...s.slimes.values()].map((x) => ({ kind: x.kind, job: x.job, lv: x.level, treasures: x.treasures, relic: x.relic, talents: x.talents })),
       statue: s.village.statueStage(), DG, H, N };
     events.push('R7 ' + JSON.stringify(R7));

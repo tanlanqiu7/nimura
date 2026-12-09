@@ -105,7 +105,7 @@ NV.CONFIG = {
   // 倉庫小偷：等級＝中位數 +2、攻擊 1.2 倍；血量隨回村防守人數（每人 thiefHpPerDefender 倍同級小怪血量，5 隻平分）
   thiefMinMedian: 10,          // 中位數等級到這裡以後才會隨機出現（主播 !事件 不受限）
   // 皮卡卡雷霆審判（第六輪：攻擊 ×2.5、劈參戰人數 1/3 四捨五入、最少 2 人；pikaThunderN 給數字可改回固定人數）
-  pikaThunderMul: 2.5, pikaThunderN: 0, pikaThunderFrac: 1 / 3, pikaThunderMin: 2,
+  pikaThunderMul: 3, pikaThunderN: 0, pikaThunderFrac: 1 / 3, pikaThunderMin: 2,
   // 經驗分成權重（第五輪）：補血 ×3、buff ×1
   expHealWeight: 3, expBuffWeight: 1, expTankWeight: 2,
   expShareEqual: 0.5,    // 第六輪：經驗 50% 平分＋50% 照貢獻
