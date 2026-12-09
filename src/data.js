@@ -139,7 +139,7 @@ NV.SKILLS = {
 NV.BOSSES = [
   { zone: 1, name: '炸蝦仙王－艾比可', short: '艾比可', lv: 20, hpMul: 1.0, color: 0xf0a040, material: 'batter' },
   { zone: 2, name: '蝸牛魔王－千松雷', short: '千松雷', lv: 36, hpMul: 1.8, color: 0x5aa060, material: 'shell' },
-  { zone: 3, name: '冥言聖王－皮卡卡', short: '皮卡卡', lv: 50, hpMul: 1.275, color: 0xe8e060, material: 'dice' },
+  { zone: 3, name: '冥言聖王－皮卡卡', short: '皮卡卡', lv: 50, hpMul: 0.95, color: 0xe8e060, material: 'dice' },
 ];
 
 // 指令小抄（畫面上只列中文）

@@ -2,7 +2,7 @@
 // 標準狀態：建築全滿、王之雕像 STATUE 階（預設 3）、不帶天賦、二轉職業隨機、
 // 寶物從 PROFILES（season.js 印出的 R7 ends，多局合併的 JSON 陣列）每場每隻隨機抽一份，等於「平均寶物數」。
 // BOSS=2 改打千松雷；LEVELS='{"temple":2,...}' 指定建築等級（預設全滿）。
-// 另外可用 HPMUL（皮卡卡血量倍率，預設 1.275）、CFG（暫時改 config）。
+// 另外可用 HPMUL（皮卡卡血量倍率，預設用 data.js 的 0.95）、CFG（暫時改 config）。
 // 一次跑太多場 Chromium 會當掉，每次 60 場左右比較穩。
 // 用法：MULS=3.5,4,4.5,5 LVS=45,48 NS=6,8,10 REPS=10 PROFILES=tools/pika_profiles.json node tools/pika.js（第七輪 5 局合併的寶物）
 const { chromium } = require('playwright');
