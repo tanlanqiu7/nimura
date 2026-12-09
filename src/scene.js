@@ -387,7 +387,8 @@ NV.MainScene = class extends Phaser.Scene {
       case '!跟': case '!f': return this.cmdFollow(sl, args.join(' '));
       case '!boss': return this.bossMgr.request(sl, n);
       case '!蓋': case '!v': return this.village.castVote(sl, n);
-      case '!寶': case '!r': return sl && sl.equipRelic(isNaN(n) ? -1 : n);
+      case '!寶': case '!r': return isNaN(n) ? this.showCard(sl, 'relic') : sl && sl.equipRelic(n);
+      case '!天賦': case '!tl': return this.showCard(sl, 'talent');
       case '!洗': case '!rr': return this.cmdReroll(sl);
       case '!券': case '!k': return this.cmdTicket(sl, n);
       case '!抽': case '!g': return this.cmdGacha(sl);
@@ -413,7 +414,7 @@ NV.MainScene = class extends Phaser.Scene {
       case '!全升': for (const x of this.slimes.values()) x.setLevel(n || 20); return;
       case '!金': if (sl) sl.gold += n || 10000; return;
       case '!寶物': if (sl) { if (n) sl.giveTreasure(n); else NV.TREASURES.forEach((t) => sl.giveTreasure(t.id)); } return;
-      case '!天賦': if (sl) { const t = NV.TALENTS.find((x) => x.name === args[0]); if (t && !sl.hasT(t.key)) sl.addTalent(t.key); } return;
+      case '!給天賦': if (sl) { const t = NV.TALENTS.find((x) => x.name === args[0]); if (t && !sl.hasT(t.key)) sl.addTalent(t.key); } return;
       case '!心情': if (sl) sl.mood = isNaN(n) ? 0 : n; return;
       case '!飽足': if (sl) sl.food = isNaN(n) ? 0 : n; return;
       case '!全轉':  // 讓假觀眾隨機轉職
@@ -639,49 +640,100 @@ NV.MainScene = class extends Phaser.Scene {
     if (sl.zone !== t.zone && NV.ZONES[t.zone - 1].unlocked) { sl.zone = t.zone; this.redirect(sl, 'toZone'); }
   }
 
-  cmdMe(sl) {
-    if (!sl) return;
-    const U = NV.util, C = NV.CONFIG;
-    if (sl.card) sl.card.destroy();
+  // ---------- 個人小卡（!我、!天賦、!寶）----------
+  // 集中排在村莊區 2 欄 × 3 列，最多 6 張；滿了就排隊，前面的消失再補上
+  cardLines(sl, kind) {
+    const C = NV.CONFIG;
+    if (kind === 'talent') {
+      return [['✨ ' + sl.name + ' 的天賦', '#ffe7a8']].concat(sl.talents.length ? sl.talents.map((k) => {
+        const t = NV.talentDef(k);
+        return [t.name + '｜' + t.desc, t.cat === 'neg' ? '#ffb0a0' : '#ffffff'];
+      }) : [['還沒有天賦']]).concat(sl.ticket ? [['🎫 !券 1 ' + NV.talentDef(sl.ticket[0]).name + '　!券 2 ' + NV.talentDef(sl.ticket[1]).name, '#7fe0ff']] : []);
+    }
+    if (kind === 'relic') {
+      const r = sl.relic ? NV.treasureDef(sl.relic) : null;
+      const ids = Object.keys(sl.treasures);
+      return [['💎 ' + sl.name + ' 的寶物', '#ffe7a8'],
+        ['配戴 ' + (r ? r.id + ' ' + r.name : '—'), '#7fe0ff'],
+        [r ? r.desc : (ids.length ? '打 !寶 編號 戴上' : '打怪、頭目、扭蛋會掉寶物')],
+        ['收藏 ' + ids.length + ' 種' + (ids.length ? '：' + ids.map((id) => id + (sl.treasures[id] ? '+' + sl.treasures[id] : '')).join(' ') : '')]];
+    }
     const stateText = {
       spawn: '剛出生', toZone: '出發中', hunting: '找怪中', fighting: '戰鬥中', toVillage: '回村中',
-      resting: '在旅店休息', toTraining: '去訓練場', training: '訓練中', ghost: '幽靈（等待救援）',
-      ghostFloat: '飄回神殿', reviving: '神殿復活中', bossGather: '頭目集合中', bossWait: '等頭目出現', toEvent: '回村防守',
+      resting: '休息中', toTraining: '去訓練場', training: '訓練中', ghost: '倒下了', toEvent: '回村防守',
+      ghostFloat: '飄回神殿', reviving: '復活中', bossGather: '頭目集合', bossWait: '等頭目',
     }[sl.state] || sl.state;
     const j = NV.JOBS[sl.job];
-    const eq = NV.EQUIP_SLOTS.map((k) => NV.EQUIP_NAMES[k] + (sl.equip[k] >= 0 ? C.equipTiers[sl.equip[k]] : '－')).join(' ');
-    const sk = sl.skills.map((s) => s.name).join('、');
-    const f = sl.follow && this.slimes.get(sl.follow);
-    const tal = sl.talents.map((k) => NV.talentDef(k).name).join('、') || '—';
-    const col = Object.keys(sl.treasures).map((id) => id + (sl.treasures[id] ? '+' + sl.treasures[id] : '')).join(' ');
-    const relic = sl.relic ? NV.treasureDef(sl.relic) : null;
-    const lines = [
-      sl.name, 'Lv' + sl.level + '　' + j.name + (j.tier === 0 && sl.level >= C.job1Level ? '（可以 !轉 了）' : ''),
-      'EXP ' + Math.floor(sl.exp) + ' / ' + C.expToNext(sl.level),
-      '體力 ' + Math.ceil(sl.hp) + ' / ' + Math.round(sl.stats.maxHp) + '　攻擊 ' + Math.round(sl.stats.atk),
-      '飽足 ' + Math.round(sl.food) + '　心情 ' + Math.round(sl.mood) + '　🧪' + sl.potions + '/' + sl.stats.potionMax,
-      '金幣 ' + sl.gold + '　擊敗 ' + sl.kills,
-      '裝備 ' + eq,
-      '天賦 ' + tal,
-      '寶物 ' + (relic ? relic.name + '（' + relic.desc + '）' : '—'),
-      '收藏 ' + (col || '—'),
-    ];
-    if (sk) lines.push('技能 ' + sk);
-    if (f) lines.push('跟隨 ' + f.name);
-    if (sl.ticket) lines.push('天賦券 !券 1 ' + NV.talentDef(sl.ticket[0]).name + '　!券 2 ' + NV.talentDef(sl.ticket[1]).name);
-    lines.push('狀態：' + stateText + (sl.sulk ? '（心情谷底，講話就會回來）' : ''));
-    const w = 420;
-    const txt0 = this.add.text(0, 0, lines.join('\n'), U.textStyle(18, '#ffffff', { lineSpacing: 6, wordWrap: { width: w - 28 } }));
-    const h = txt0.height + 30;
-    txt0.destroy();
-    const x = U.clamp(sl.x + 30, 10, C.width - w - 10), y = U.clamp(sl.y - h - 30, 10, C.height - h - 10);
-    const bg = this.add.graphics();
-    bg.fillStyle(0x2a1d12, 0.88).fillRoundedRect(0, 0, w, h, 14);
-    bg.lineStyle(3, 0xffe7a8, 1).strokeRoundedRect(0, 0, w, h, 14);
-    const txt = this.add.text(16, 14, lines.join('\n'), U.textStyle(18, '#ffffff', { lineSpacing: 6, wordWrap: { width: w - 28 } }));
-    sl.card = this.add.container(x, y, [bg, txt]).setDepth(9500);
-    this.time.delayedCall(10000, () => { if (sl.card) { sl.card.destroy(); sl.card = null; } });
+    const eq = NV.EQUIP_SLOTS.map((k) => (sl.equip[k] >= 0 ? C.equipTiers[sl.equip[k]] : '－')).join('/');
+    const pct = sl.level >= C.maxLevel ? 'MAX' : Math.floor(sl.exp / C.expToNext(sl.level) * 100) + '%';
+    return [['📋 ' + sl.name, '#ffe7a8'],
+      ['Lv' + sl.level + ' ' + j.name + '　經驗 ' + pct + (j.tier === 0 && sl.level >= C.job1Level ? '　可 !轉' : '')],
+      ['❤ ' + Math.ceil(sl.hp) + '/' + Math.round(sl.stats.maxHp) + '　⚔ ' + Math.round(sl.stats.atk) + '　🧪 ' + sl.potions],
+      ['🍙 ' + Math.round(sl.food) + '　😊 ' + Math.round(sl.mood) + '　💰 ' + NV.fmtNum(sl.gold)],
+      ['裝備 Lv' + eq + '　' + (sl.sulk ? '鬧脾氣中' : stateText)]];
   }
+
+  showCard(sl, kind) {
+    if (!sl) return;
+    this.cards = this.cards || new Array(6).fill(null);
+    this.cardQueue = this.cardQueue || [];
+    // 同一隻同一種已經在顯示／排隊就不重複
+    const shown = this.cards.findIndex((c) => c && c.sl === sl && c.kind === kind);
+    if (shown >= 0) { this.drawCard(shown, sl, kind); return; }
+    if (this.cardQueue.some((q) => q.sl === sl && q.kind === kind)) return;
+    const free = this.cards.indexOf(null);
+    if (free >= 0) this.drawCard(free, sl, kind);
+    else if (this.cardQueue.length < 30) this.cardQueue.push({ sl, kind });
+    this.drawCardQueue();
+  }
+
+  drawCard(i, sl, kind) {
+    const U = NV.util, V = NV.VILLAGE, W = 290, H = 178;
+    const old = this.cards[i];
+    if (old) { old.obj.destroy(); old.timer.remove(); }
+    const x = V.x + 12 + (i % 2) * (W + 16), y = V.y + 52 + Math.floor(i / 2) * (H + 12);
+    const g = this.add.graphics();
+    g.fillStyle(0x2a1d12, 0.92).fillRoundedRect(0, 0, W, H, 12);
+    g.lineStyle(3, 0xffe7a8, 1).strokeRoundedRect(0, 0, W, H, 12);
+    const parts = [g];
+    const lines = this.cardLines(sl, kind);
+    const build = (size) => {
+      let yy = 10; const out = [];
+      for (const [t, c] of lines) {
+        const tx = this.add.text(12, yy, t, U.textStyle(size, c || '#ffffff', { wordWrap: { width: W - 22, useAdvancedWrap: true } }));
+        out.push(tx); yy += tx.height + 3;
+      }
+      return { out, h: yy };
+    };
+    let r = build(17);
+    if (r.h > H - 6) { r.out.forEach((o) => o.destroy()); r = build(14); }
+    parts.push(...r.out);
+    const obj = this.add.container(x, y, parts).setDepth(9500).setAlpha(0);
+    this.tweens.add({ targets: obj, alpha: 1, duration: 200 });
+    const timer = this.time.delayedCall(NV.CONFIG.cardShowSec * 1000, () => this.closeCard(i));
+    this.cards[i] = { sl, kind, obj, timer };
+  }
+
+  closeCard(i) {
+    const c = this.cards[i];
+    if (!c) return;
+    c.obj.destroy();
+    this.cards[i] = null;
+    // 排隊的補上（已經離開的薯來姆跳過）
+    while (this.cardQueue.length) {
+      const q = this.cardQueue.shift();
+      if (this.slimes.get(q.sl.id) === q.sl) { this.drawCard(i, q.sl, q.kind); break; }
+    }
+    this.drawCardQueue();
+  }
+
+  drawCardQueue() {
+    const V = NV.VILLAGE;
+    if (!this.cardQueueText) this.cardQueueText = this.add.text(V.x + V.w / 2, V.y + V.h - 6, '', NV.util.textStyle(17, '#ffe7a8')).setOrigin(0.5, 1).setDepth(9501);
+    this.cardQueueText.setText(this.cardQueue.length ? '還有 ' + this.cardQueue.length + ' 張排隊中' : '');
+  }
+
+  cmdMe(sl) { this.showCard(sl, 'me'); }
 
   // ---------- 存檔 ----------
   // 手動存檔（!存檔）和自動存檔（每分鐘，當機救援用）分開放，避免新的一場蓋掉上一場的存檔

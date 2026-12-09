@@ -141,13 +141,15 @@ NV.EventManager = class {
       case 'thief': {
         const v = NV.VILLAGE;
         const zone = { id: 0, name: '泥村', material: null, gate: { x: 960, y: 380 } };
-        const lv = Math.max(1, Math.floor(s.medianLevel));
+        const lv = Math.min(C.maxLevel, Math.max(1, Math.floor(s.medianLevel) + C.thiefLvAdd));
         const f = new NV.EventFight(s, this, { zone, x: 940, y: 455, lv, kind: 'thief', sec: def.min * 60 });
         f.maxSlimes = 99;
         const base = NV.monsterStats(lv, { hpMul: 1, atkMul: 1 });
+        const defenders = [...s.slimes.values()].filter((x) => x.alive && x.state !== 'spawn' && !(s.boss && s.boss.participants.has(x.id))).length;
+        const hp = base.maxHp * C.thiefHpPerDefender * Math.max(3, defenders) / C.thiefCount;
         for (let i = 0; i < C.thiefCount; i++) {
           f.addMonster({ kind: { name: '小偷', color: 0x6a6a7a }, lv, label: '🦝小偷', x: 1000 + (i % 2) * 50, y: 400 + i * 28,
-            stats: { maxHp: base.maxHp * C.thiefHpMul, atk: base.atk * 0.8 } });
+            stats: { maxHp: hp, atk: base.atk * C.thiefAtkMul } });
         }
         s.battles.push(f);
         c.fight = f;

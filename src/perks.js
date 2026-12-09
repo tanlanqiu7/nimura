@@ -37,6 +37,7 @@ Object.assign(NV.Slime.prototype, {
     this.skin = data.skin ?? -1;
     this.rbuffs = {};                                            // 實際時間 buff：key -> { until, v }
     this.sulk = false;                                           // 心情 0：只去訓練場
+    this.lastTalkMood = this.scene.rt;                            // 加入也算講話
     this.lanterns = 0;
     this.piggyAt = 0;
   },
@@ -83,7 +84,7 @@ Object.assign(NV.Slime.prototype, {
     const onsen = this.rbuff('onsen'); if (onsen) v += onsen.v;
     if (this.rbuff('record')) v += 0.05;
     if (s.events && s.events.active('king')) v += 0.20;
-    if (this.wears(20)) v += Math.max(0, 0.10 - 0.02 * ((s.zoneWear[zid] || {})[20] || 1));
+    if (this.wears(20)) v += Math.max(0, 0.10 - 0.02 * Math.max(0, ((s.zoneWear[zid] || {})[20] || 1) - 1));   // 不算自己
     v += 0.01 * ((s.zoneWear[zid] || {})[21] || 0);
     return v;
   },
@@ -211,7 +212,8 @@ Object.assign(NV.Slime.prototype, {
     const C = NV.CONFIG, s = this.scene;
     const outside = ['toZone', 'hunting', 'fighting'].includes(this.state);
     if (outside) this.food = Math.max(0, this.food - realDt / 60 * C.foodPerMin * (this.hasT('bigEater') ? 1.5 : 1));
-    this.mood = Math.max(0, this.mood - realDt / 60 * C.moodDecayPerMin * (this.wears(9) ? 0.5 : 1));
+    // 講話後 10 分鐘內心情不掉
+    if (s.rt - (this.lastTalkMood ?? -1e9) > C.moodGraceSec) this.mood = Math.max(0, this.mood - realDt / 60 * C.moodDecayPerMin * (this.wears(9) ? 0.5 : 1));
     if (this.mood <= 0 && !this.sulk) {
       this.sulk = true;
       this.modeBeforeSulk = this.mode;

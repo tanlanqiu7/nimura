@@ -3,11 +3,11 @@ window.NV = window.NV || {};
 
 NV.monsterStats = (lv, kind) => ({
   maxHp: Math.round((30 + 15 * (lv - 1)) * kind.hpMul),
-  atk: (4 + 1.4 * (lv - 1)) * kind.atkMul,
+  atk: (4 + 1.4 * (lv - 1)) * kind.atkMul * NV.CONFIG.monsterAtkMul(lv),
   def: 1 + 0.8 * (lv - 1),
   atkInterval: 2.2,
   exp: 8 + 5 * (lv - 1),
-  gold: 2 * lv,                 // 每隻給 等級×2 金幣（±20%）
+  gold: Math.max(1, Math.round(2 * lv * NV.CONFIG.monsterGoldMul(lv))),   // 每隻給 等級×2 金幣（±20%）× 倍率（模擬對回企劃收入）
 });
 
 // 技能數值（倍率是「攻擊力 ×」）。改這裡就能調平衡。

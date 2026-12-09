@@ -23,11 +23,11 @@ NV.CONFIG = {
   // 升級所需經驗（Lv1→2 起算，共 49 格）。用 tools/calibrate.py 跑整局模擬反推（6 隻、含轉職/裝備/換區/頭目）：
   // Lv5 約 20 分、Lv10 約 1.4 小時、Lv20 約 5 小時、Lv32 約 14 小時、Lv50 約 25 小時。
   expTable: [
-    100, 200, 450, 910, 1380, 1800, 2250, 3170, 4130, 5720,
-    7070, 9970, 10540, 10890, 10140, 15400, 13070, 14840, 21390, 29150,
-    31360, 44090, 53150, 56150, 62800, 69770, 63370, 81390, 80980, 90170,
-    90910, 105410, 95810, 99070, 108330, 101810, 115540, 102200, 104830, 117040,
-    140830, 122730, 106030, 167030, 109560, 113700, 127600, 169560, 109000,
+    100, 190, 450, 880, 1570, 2040, 2770, 3960, 4870, 4840,
+    6020, 8020, 9200, 9920, 9990, 16050, 11300, 10120, 18170, 30040,
+    29190, 40420, 61500, 62260, 55060, 64160, 63020, 71730, 71760, 82410,
+    81080, 95550, 79150, 72660, 86310, 77420, 87600, 102690, 95120, 97400,
+    197350, 115710, 115390, 184800, 163420, 110320, 182630, 189300, 137030,
   ],
   expToNext: (lv) => NV.CONFIG.expTable[lv - 1] || Infinity,
   baseStats: (lv) => ({
@@ -70,7 +70,8 @@ NV.CONFIG = {
   foodReturn: 30,              // 低於 30 攻擊 −10% 並回村吃飯；0 時攻擊 −25%、移速 −20%
   mealMinutes: 1.5,            // 一餐約 N 分鐘收入（沒錢也能吃，只是沒有餐廳 buff）
   moodPerTalk: 10,             // 講話 +10（每分鐘最多一次）
-  moodDecayPerMin: 1.7,        // 滿到 0 約 1 小時；70 以上 +10%、低於 30 −10%、0 只去訓練場
+  moodDecayPerMin: 1.7,        // 70 以上 +10%、低於 30 −10%、0 只去訓練場
+  moodGraceSec: 600,           // 講話後 10 分鐘內心情不掉（1 小時沒講話：60 分 → 10 分鐘後開始掉）
   onsenMood: 50,
 
   // 藥水
@@ -80,8 +81,8 @@ NV.CONFIG = {
 
   // 寶物掉落：每隻怪、每個參戰者各擲一次（依區 1/2/3）。用 tools/treasure.js 量擊殺速度反推：
   // 區域寶物每人在該區約 45 分鐘一個、不限區約 2 小時一個
-  treasureZoneRate: [0.00127, 0.0009, 0.00065],
-  treasureAnyRate:  [0.00033, 0.00035, 0.00031],
+  treasureZoneRate: [0.00127, 0.0009, 0.00048],
+  treasureAnyRate:  [0.00033, 0.00024, 0.0002],
   bossTreasureTop: 0.25, bossTreasureMvp: 0.50,
   piggyMinutes: 3,             // 小豬撲滿每 10 分鐘存 N 分鐘收入
   churroRegen: 0.004,          // 吉拿棒：每秒回最大體力的比例
@@ -90,14 +91,19 @@ NV.CONFIG = {
   eventEveryMin: [15, 20],
   eliteHpMul: 8,               // 菁英血量＝同級小怪 × 8
   goldenHits: 30,              // 金色薯來姆被打幾下會倒（每下給 1 分鐘收入）
-  thiefCount: 5, thiefHpMul: 3, thiefReward: 30, thiefSteal: 0.05,
+  // 倉庫小偷：等級＝中位數 +2、攻擊 1.2 倍；血量隨回村防守人數（每人 thiefHpPerDefender 倍同級小怪血量，5 隻平分）
+  thiefCount: 5, thiefLvAdd: 2, thiefAtkMul: 1.2, thiefHpPerDefender: 15, thiefReward: 30, thiefSteal: 0.05,
   choiceMin: 15,
   rerollMinutes: 5,            // 洗天賦：身上每 1 個天賦多 5 分鐘收入
 
   // 怪物比自己低 5 級以上，每低 1 級經驗 −10%，最低 30%
   lowLevelExpFrom: 5, lowLevelExpStep: 0.10, lowLevelExpMin: 0.30,
-  materialDropRate: 0.10,      // 每隻怪掉 1 個該區素材的機率（企劃 30%，模擬後先降）
-  lowerMaterialRate: 0.10,     // 另外掉「前面各區」素材的機率（蝸林也掉炸蝦粉、祭壇也掉炸蝦粉和蝸紋木），不然後期蓋不了 2、3 級
+  materialDropRate: 0.07,      // 每隻怪掉 1 個該區素材的機率（企劃 30%，模擬後降到 7%）
+  lowerMaterialRate: 0.06,     // 另外掉「前面各區」素材的機率（蝸林也掉炸蝦粉、祭壇也掉炸蝦粉和蝸紋木），不然後期蓋不了 2、3 級
+
+  // 小怪強度與掉錢：第三階段加了藥水、天賦、寶物後太安全、錢太多，模擬後調整
+  monsterAtkMul: (lv) => 1.15 + 0.02 * lv,    // 越後面越兇（目標每隻每小時倒 0.5 次左右）
+  monsterGoldMul: (lv) => Math.max(0.22, 0.6 - 0.0075 * lv),   // 讓打怪實際收入接近 incomePerMin
 
   // 暴擊
   baseCrit: 0.05, baseCritDmg: 1.5, maxCrit: 0.6, maxCritDmg: 2.5, maxDodge: 0.5,
@@ -134,8 +140,8 @@ NV.CONFIG = {
   bossGatherRatio: 0.8,
   bossActiveSec: 3600,                      // 1 小時內有講話才算活躍、會去集合
   bossTimeLimitSec: 300,                    // 戰鬥限時
-  bossHpPerPlayer: 13,                      // 頭目血量＝同等級小怪 × 這個 × 參加人數（至少 3 人）
-  bossAtkMul: 2.2,
+  bossHpPerPlayer: 18,                      // 頭目血量＝同等級小怪 × 這個 × 參加人數（至少 3 人）
+  bossAtkMul: 2.6,
   bossGoldMinutes: 30, bossExpMinutes: 20,  // 獎勵約等於打 N 分鐘
   bossTopBonus: 0.5,                        // 三榜前 3 名金幣 +50%
 
