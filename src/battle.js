@@ -15,7 +15,7 @@ NV.monsterStats = (lv, kind, fierce) => ({
 NV.SKILL_FX = {
   shield:     { dur: 5, reduce: 0.5 },                 // 舉盾：自身減傷
   charge:     { mul: 1.0, stun: 1.5 },                 // 衝鋒：衝向血最多的怪，暈眩；開場先放
-  holyShield: { dur: 15, shield: 0.3, regen: 0.02, counter: 3.6 },  // 聖盾：護盾 30% 最大血、每秒回 2%，期間被打反擊 防禦×3.6
+  holyShield: { dur: 15, shield: 0.3, regen: 0.02, counter: 2.4 },  // 聖盾：護盾 30% 最大血、每秒回 2%，期間被打反擊 防禦×2.4（第六輪 3.6→2.4）
   whirl:      { mul: 1.2 },                            // 旋風斬：全體
   lastStand:  { max: 0.3 },                            // 背水
   fearless:   { mul: 1.3, step: 0.1, hits: 3 },        // 無畏斬
@@ -528,7 +528,8 @@ NV.Battle = class {
   expShare(sl, members) {
     if (members.length === 1) return 1;
     const total = members.reduce((a, x) => a + this.contribOf(x), 0) || 1;
-    return this.contribOf(sl) / total;
+    const eq = NV.CONFIG.expShareEqual || 0;
+    return eq / members.length + (1 - eq) * this.contribOf(sl) / total;
   }
 
   killMonster(m, killer) {

@@ -31,7 +31,8 @@ NV.CONFIG = {
   ],
   // 第五輪：Lv5～20 這段升級需求 ×earlyExpMul（約 −18%），後期不動；planMinPerLevel 同步縮，「N 分鐘經驗」的獎勵不變
   earlyExpMul: 0.82, earlyExpFrom: 5, earlyExpTo: 19,
-  earlyMul: (lv) => (lv >= NV.CONFIG.earlyExpFrom && lv <= NV.CONFIG.earlyExpTo ? NV.CONFIG.earlyExpMul : 1),
+  lateExpMul: 0.9, lateExpFrom: 30,   // 第六輪：Lv30 以後升級需求 −10%（目標一般觀眾 25 小時 Lv46～47）
+  earlyMul: (lv) => (lv >= NV.CONFIG.earlyExpFrom && lv <= NV.CONFIG.earlyExpTo ? NV.CONFIG.earlyExpMul : lv >= NV.CONFIG.lateExpFrom ? NV.CONFIG.lateExpMul : 1),
   expToNext: (lv) => (NV.CONFIG.expTable[lv - 1] || Infinity) * NV.CONFIG.earlyMul(lv),
   baseStats: (lv) => ({
     maxHp: 60 + 14 * (lv - 1),
@@ -103,11 +104,12 @@ NV.CONFIG = {
   goldenHits: 30,              // 金色薯來姆被打幾下會倒（每下給 1 分鐘收入）
   // 倉庫小偷：等級＝中位數 +2、攻擊 1.2 倍；血量隨回村防守人數（每人 thiefHpPerDefender 倍同級小怪血量，5 隻平分）
   thiefMinMedian: 10,          // 中位數等級到這裡以後才會隨機出現（主播 !事件 不受限）
-  // 皮卡卡雷霆審判（第五輪：×2→×4、3→4 人）
-  pikaThunderMul: 4, pikaThunderN: 4,
+  // 皮卡卡雷霆審判（第六輪：攻擊 ×2.5、劈參戰人數 1/3 四捨五入、最少 2 人；pikaThunderN 給數字可改回固定人數）
+  pikaThunderMul: 2.5, pikaThunderN: 0, pikaThunderFrac: 1 / 3, pikaThunderMin: 2,
   // 經驗分成權重（第五輪）：補血 ×3、buff ×1
-  expHealWeight: 3, expBuffWeight: 1, expTankWeight: 1,
-  thiefCount: 5, thiefLvAdd: 2, thiefAtkMul: 1.2, thiefHpPerDefender: 12, thiefReward: 30, thiefSteal: 0.05,
+  expHealWeight: 3, expBuffWeight: 1, expTankWeight: 2,
+  expShareEqual: 0.5,    // 第六輪：經驗 50% 平分＋50% 照貢獻
+  thiefCount: 5, thiefLvAdd: 2, thiefAtkMul: 1.2, thiefHpPerDefender: 13, thiefReward: 30, thiefSteal: 0.05,
   choiceMin: 15,
   rerollMinutes: 5,            // 洗天賦：身上每 1 個天賦多 5 分鐘收入
 
@@ -134,7 +136,7 @@ NV.CONFIG = {
   chaseGap: 40,          // 追到離脆皮多近停下（怪站在脆皮右邊）
   kiteSide: 28,          // 已經在後排時只左右（上下）小移，最多偏 N 像素
   zoneGoldMul: { 3: 1.1 },      // 12-09 第四輪：祭壇怪變硬，掉錢 +10%
-  monsterGoldMul: (lv) => Math.max(0.22, 0.6 - 0.0075 * lv),   // 讓打怪實際收入接近 incomePerMin
+  monsterGoldMul: (lv) => Math.max(0.22, 0.6 - 0.0075 * lv) * (lv >= 20 && lv <= 45 ? 1.15 : 1),   // 讓打怪實際收入接近 incomePerMin；第六輪 Lv20～45 +15%
 
   // 暴擊
   baseCrit: 0.05, baseCritDmg: 1.5, maxCrit: 0.6, maxCritDmg: 2.5, maxDodge: 0.5,
