@@ -12,8 +12,13 @@ const path = require('path');
   p.on('console', (m) => console.log(m.text()));
   await p.goto('file://' + path.resolve(__dirname, '../index.html'));
   await p.waitForFunction(() => window.NV && NV.scene && NV.scene.village);
-  const r = await p.evaluate(([N, H, ALL, PIKA, PIKATEST, PIKAREPS, NODONATE, HITGROUP, PIKAHP]) => {
+  const r = await p.evaluate(([N, H, ALL, PIKA, PIKATEST, PIKAREPS, NODONATE, HITGROUP, PIKAHP, NOSPECIAL, PIKAN]) => {
     const s = NV.scene, U = NV.util, C = NV.CONFIG; s.game.loop.sleep();
+    // 特殊食物／藥水購買次數（第五輪）
+    const SP = {}, osp = NV.Slime.prototype.buySpecial;
+    NV.Slime.prototype.buySpecial = function (n, q) { const r = osp.call(this, n, q); if (r) { const k = this.kind + ':' + n; SP[k] = (SP[k] || 0) + 1; } return r; };
+    let chocoUsed = 0; const otd = NV.Slime.prototype.takeDamage;
+    NV.Slime.prototype.takeDamage = function (d) { const c = this.choco; const r = otd.call(this, d); if (c && !this.choco) chocoUsed++; return r; };
     const events = [];
     const yogurt = { n: 0, got: 0 };
     const T = () => +(s.rt / 3600).toFixed(2);
@@ -70,6 +75,14 @@ const path = require('path');
       if (x.job === 'novice' && x.level >= C.job1Level) s.setJob(x, U.pick(NV.FIRST_JOBS));
       if (NV.JOBS[x.job].tier === 1 && x.level >= C.job2Level && s.village.level('guild')) s.setJob(x, U.pick(NV.JOBS[x.job].next));
       s.cmdBuy(x, true);
+      // 第五輪特殊食物／藥水：錢多時買（活躍 > 60 分收入、半活躍 > 120 分收入；潛水不買）
+      if (!NOSPECIAL && x.kind !== 'lurk') {
+        const rich = (m) => x.gold > x.income(m);
+        const th = x.kind === 'active' ? 60 : 120;
+        if (rich(th)) x.buySpecial('巧克力', true);
+        if (rich(th)) x.buySpecial('紅蘿蔔汁', true);
+        if (rich(th + 30) && !x.rbuff('curse')) x.buySpecial('吉拿棒', true);
+      }
       if (!NODONATE && x.kind === 'active' && x.gold > x.income(30)) s.cmdDonate(x);   // 活躍觀眾買完裝還有錢就 !捐
       let z = 1;
       if (NV.ZONES[1].unlocked && x.level >= 15) z = 2;
@@ -120,7 +133,7 @@ const path = require('path');
           for (const bd of NV.BOSSES.slice().reverse()) {
             // 皮卡卡（12-09 第四輪）：實台沒有等級限制，假觀眾中位數 Lv45 就去挑戰（PIKA=等級 可改）
             const need = bd.zone === 3 ? PIKA : bd.lv - 2;
-            if (NV.ZONES[bd.zone - 1].unlocked && lv >= need) { s.bossMgr.start(bd.zone); events.push(T() + 'h 召喚 ' + bd.short + '（活躍中位數 Lv' + Math.floor(lv) + '）'); break; }
+            if (NV.ZONES[bd.zone - 1].unlocked && lv >= need) { if (!NOSPECIAL) for (const x of s.slimes.values()) if (x.kind !== 'lurk' && x.gold > x.income(60)) x.buySpecial('詛咒', true, 'potion'); s.bossMgr.start(bd.zone); events.push(T() + 'h 召喚 ' + bd.short + '（活躍中位數 Lv' + Math.floor(lv) + '）'); break; }
           }
         }
       }
@@ -144,22 +157,26 @@ const path = require('path');
     if (PIKATEST.length) {
       events.push('---- 以下是皮卡卡測試 ----');
       const pk = NV.BOSSES[2], hp0 = pk.hpMul;
-      for (const HP of (PIKAHP.length ? PIKAHP : [hp0])) for (const L of PIKATEST) for (let k = 0; k < PIKAREPS; k++) {
+      for (const PN of (PIKAN.length ? PIKAN : [N])) for (const HP of (PIKAHP.length ? PIKAHP : [hp0])) for (const L of PIKATEST) for (let k = 0; k < PIKAREPS; k++) {
         pk.hpMul = HP;
         if (s.events.cur) s.events.end(true);
         for (const x of s.slimes.values()) {
           if (!x.alive) x.revive(1);
           x.setLevel(L); const tier = s.maxEquipTier(x); for (const q of NV.EQUIP_SLOTS) x.equip[q] = tier;
           x.recalcStats(); x.hp = x.stats.maxHp; x.potions = x.stats.potionMax; x.food = 100; x.lastChat = s.rt; x.talk();
+          x.rbuffs = {}; x.choco = false; x.curseOn = false; x.recalcStats();
           if (x.battle) x.leaveBattle(); x.setState('hunting');
         }
+        [...s.slimes.values()].forEach((x, i) => { if (i >= PN) x.lastChat = -1e9; });   // 只有 PN 隻參加（12-09 第五輪：測 6～8 人）
+        // 頭目前：錢夠的人（活躍＋半活躍）買詛咒優酪乳（給每人 60 分收入的錢，模擬捨得花）
+        if (!NOSPECIAL) [...s.slimes.values()].slice(0, PN).forEach((x) => { if (x.kind !== 'lurk') { x.gold = Math.max(x.gold, x.income(60)); x.buySpecial('詛咒', true, 'potion'); } });
         s.refreshStats();
         s.bossMgr.cooldownUntil = 0;
         let res = null; s.showBossResult = (r) => { res = { won: r.won, n: r.n, left: Math.round(s.bossHpLeft * 100) }; };
         const t0 = s.rt; s.bossMgr.force(3);
         let guard = 0;
         while ((s.boss || !res) && guard < 20 * 60 * 10) { s.update(t, step); t += step; guard++; }
-        pika.push({ L, HP, ...(res || { won: false, left: -1 }), min: +((s.rt - t0) / 60).toFixed(1) });
+        pika.push({ PN, L, HP, ...(res || { won: false, left: -1 }), min: +((s.rt - t0) / 60).toFixed(1) });
         for (let i = 0; i < 1200; i++) { s.update(t, step); t += step; }   // 休息 2 分鐘再打下一場
       }
     }
@@ -168,6 +185,7 @@ const path = require('path');
       + '（每 ' + (drops.zone[z] ? Math.round(zoneSec[z] / 60 / drops.zone[z]) : '-') + ' 分一個）、不限區 ' + drops.any[z]
       + '（每 ' + (drops.any[z] ? Math.round(zoneSec[z] / 60 / drops.any[z]) : '-') + ' 分一個）').join('\n') + '\n頭目寶物 ' + drops.boss + '、其他來源 ' + drops.other;
     events.push('事件次數 ' + JSON.stringify(evs));
+    events.push('特殊食物藥水購買 ' + JSON.stringify(SP) + '　巧克力救起 ' + chocoUsed + ' 次');
     events.push('天降優酪乳 ' + yogurt.n + ' 次，平均每次 ' + (yogurt.n ? (yogurt.got / yogurt.n).toFixed(1) : '-') + ' 人拿到（共 ' + N + ' 人）');
     const inc = Object.keys(earn).sort((a, b) => a - b).map((b) => 'Lv' + b + ' ' + Math.round(earn[b].g / Math.max(1, earn[b].sec) * 60) + '（企劃 ' + C.incomePerMin(+b) + '，殺 ' + ((earn[b].k || 0) / Math.max(1, earn[b].sec) * 60).toFixed(1) + '/分）').join('  ');
     const dg = kinds.map((k) => k + ' ' + ((DG[k] || 0) / Math.max(1, group(k).length) / H).toFixed(2)).join('  ');
@@ -175,7 +193,7 @@ const path = require('path');
       final: list.map((x) => NV.JOBS[x.job].name + x.level).join(' '), storage: s.village.storage, levels: s.village.levels,
       gold: list.map((x) => x.gold).join(' '), equip: list.map((x) => Object.values(x.equip).join('')).join(' ') };
   }, [N, H, process.env.ALL || '', parseInt(process.env.PIKA || '45', 10),
-    (process.env.PIKATEST || '').split(',').filter(Boolean).map(Number), parseInt(process.env.PIKAREPS || '4', 10), !!process.env.NODONATE, process.env.HIT || 'semi', (process.env.PIKAHP || '').split(',').filter(Boolean).map(Number)]);
+    (process.env.PIKATEST || '').split(',').filter(Boolean).map(Number), parseInt(process.env.PIKAREPS || '4', 10), !!process.env.NODONATE, process.env.HIT || 'semi', (process.env.PIKAHP || '').split(',').filter(Boolean).map(Number), !!process.env.NOSPECIAL, (process.env.PIKAN || '').split(',').filter(Boolean).map(Number)]);
   const marks = [5, 10, 15, 20, 25, 30, 32, 35, 40, 45, 50];
   console.log('中位數等級到達時間（小時）：' + marks.map((L) => 'Lv' + L + '=' + (r.hit[L] ?? '-')).join('  '));
   console.log(r.events.join('\n'));
@@ -191,8 +209,8 @@ const path = require('path');
   if (r.pika.length) {
     console.log('皮卡卡測試：');
     const byL = {};
-    for (const x of r.pika) (byL[x.HP + ' Lv' + x.L] = byL[x.HP + ' Lv' + x.L] || []).push(x);
-    for (const L in byL) console.log('血量倍率 ' + L + ' 勝 ' + byL[L].filter((x) => x.won).length + '/' + byL[L].length + '　' + byL[L].map((x) => (x.won ? '勝' : '敗 剩' + x.left + '%') + ' ' + x.min + '分 ' + x.n + '人').join('、'));
+    for (const x of r.pika) { const k = x.PN + '人 血' + x.HP + ' Lv' + x.L; (byL[k] = byL[k] || []).push(x); }
+    for (const L in byL) console.log(L + ' 勝 ' + byL[L].filter((x) => x.won).length + '/' + byL[L].length + '　' + byL[L].map((x) => (x.won ? '勝' : '敗 剩' + x.left + '%') + ' ' + x.min + '分 ' + x.n + '人').join('、'));
   }
   if (process.env.JSON) console.log('JSON ' + JSON.stringify(r.hit));
   await b.close();

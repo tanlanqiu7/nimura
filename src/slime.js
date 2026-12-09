@@ -455,6 +455,13 @@ NV.Slime = class {
         this.scene.floatText(this.x, this.y - 50, '紅寶石護符！', '#ff8a9a', 20);
         return dmg;
       }
+      // 超級巧克力：原地用 30% 體力站起來，用一次就沒了
+      if (this.choco) {
+        this.choco = false;
+        this.hp = this.stats.maxHp * NV.SPECIALS.find((x) => x.key === 'choco').revive;
+        this.scene.floatText(this.x, this.y - 50, '🍫 超級巧克力！', '#e8b080', 20);
+        return dmg;
+      }
       this.hp = 0;
       this.shield = 0;
       this.leaveBattle();
@@ -503,7 +510,7 @@ NV.Slime = class {
       gold: this.gold, kills: this.kills, zone: this.zone, job: this.job, equip: this.equip,
       matGiven: this.matGiven, bossDmg: this.bossDmg,
       talents: this.talents, treasures: this.treasures, relic: this.relic, food: Math.round(this.food), mood: Math.round(this.mood),
-      potions: this.potions, ticket: this.ticket, pity: this.pity, skin: this.skin, mode: this.sulk ? this.modeBeforeSulk : this.mode };
+      potions: this.potions, ticket: this.ticket, pity: this.pity, skin: this.skin, choco: this.choco, mode: this.sulk ? this.modeBeforeSulk : this.mode };
   }
 
   destroy() {

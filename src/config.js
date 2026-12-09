@@ -128,6 +128,8 @@ NV.CONFIG = {
   kiteCdSec: 6,          // 兩次後退至少隔幾秒（遊戲秒），避免來回抖動
   kiteBack: 55,          // 後退距離（像素），離自己的站位最多這麼遠
   kitePauseSec: 2.5,    // 退完要重新瞄準，延後 N 秒才攻擊（遛怪的代價：不太會倒，但打得比較慢）
+  chaseSpeed: 80,        // 第五輪：脆皮後退時怪追過去的速度（像素/遊戲秒）
+  chaseGap: 40,          // 追到離脆皮多近停下（怪站在脆皮右邊）
   kiteSide: 28,          // 已經在後排時只左右（上下）小移，最多偏 N 像素
   zoneGoldMul: { 3: 1.1 },      // 12-09 第四輪：祭壇怪變硬，掉錢 +10%
   monsterGoldMul: (lv) => Math.max(0.22, 0.6 - 0.0075 * lv),   // 讓打怪實際收入接近 incomePerMin

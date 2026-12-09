@@ -444,11 +444,15 @@ NV.Battle = class {
       if (!alive.length) break;
       if (m.frozenUntil > now) continue;
       m.timer -= dt;
+      // 有限追擊（第五輪）：怪在走路時不出手，攻擊計時照跑，走到就立刻打
+      if (m.goal && this.walkMonster(m, dt)) continue;
       if (m.timer > 0) continue;
+      let t = this.pickSlimeTarget(m, alive);
+      // 追過去的怪：換目標（或追的那隻不在了）就走回原位，這一下走到再打
+      if (m.chaseSl && t !== m.chaseSl && m.home) { m.chaseSl = null; m.goal = m.home; continue; }
       m.timer = m.atkInterval * U.rand(0.9, 1.1);
-      const t = this.pickSlimeTarget(m, alive);
+      if (this.kite(t)) { this.chase(m, t); continue; }
       s.tweens.add({ targets: m.sprite, x: m.x - 12, duration: 90, yoyo: true });
-      if (this.kite(t)) continue;
       this.hurt(t, m.atk, m);
     }
 
@@ -459,6 +463,40 @@ NV.Battle = class {
   }
 
   updateExtra() {}
+
+  // 這一段怪區的左右邊界（追擊不會超出）
+  bandXRange() {
+    const b = this.band, z = this.zone;
+    if (!b) return [z.hunt.x, z.hunt.x + z.hunt.w];
+    if (b.x) return b.x;
+    const side = this.x >= z.gate.x ? 1 : -1;
+    const a = z.gate.x + side * b.dist[0], c = z.gate.x + side * b.dist[1];
+    return [Math.min(a, c), Math.max(a, c)];
+  }
+
+  // 脆皮後退時，打它的那隻怪往前追一小段（最多到該段區域邊界），這一下沒打到
+  chase(m, sl) {
+    const U = NV.util, z = this.zone, dest = sl.path[0] || sl;
+    if (!m.home) m.home = { x: m.x, y: m.y };
+    const [x0, x1] = this.bandXRange();
+    const gx = U.clamp(dest.x + NV.CONFIG.chaseGap, x0 + 10, x1 - 10);
+    const gy = U.clamp(dest.y, z.hunt.y + 10, z.hunt.y + z.hunt.h - 10);
+    m.chaseSl = sl;
+    m.goal = { x: gx, y: gy };
+  }
+
+  // 走向 m.goal；回傳 true＝還在走
+  walkMonster(m, dt) {
+    const dx = m.goal.x - m.x, dy = m.goal.y - m.y, d = Math.hypot(dx, dy);
+    const step = NV.CONFIG.chaseSpeed * dt;
+    if (d <= step) {
+      m.x = m.goal.x; m.y = m.goal.y;
+      if (m.goal === m.home) m.home = null;
+      m.goal = null;
+    } else { m.x += dx / d * step; m.y += dy / d * step; }
+    m.sprite.x = m.x; m.sprite.y = m.y; m.sprite.setDepth(m.y);
+    return !!m.goal;
+  }
 
   // 遠程脆皮被小怪打到前自動後退躲開（只在一般小怪戰；菁英、小偷、頭目不能遛）。
   // 範圍：自己站位往後 kiteBack 像素的「後排」；已經在後排就只上下小移，不會越跑越遠。

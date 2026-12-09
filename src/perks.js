@@ -40,6 +40,7 @@ Object.assign(NV.Slime.prototype, {
     this.lastTalkMood = this.scene.rt;                            // 加入也算講話
     this.lanterns = 0;
     this.piggyAt = 0;
+    this.choco = !!data.choco;                                   // 超級巧克力（第五輪）
   },
 
   hasT(key) { return this.talents.includes(key); },
@@ -75,6 +76,8 @@ Object.assign(NV.Slime.prototype, {
     if (this.wears(18)) m.drop += 0.10;
     // 王之雕像：每階全體全能力 +2%
     if (this.scene.village) m.all += NV.CONFIG.statueAll * this.scene.village.statueStage();
+    // 詛咒優酪乳：全能力 +8%（含 HP，所以放固定加成；買到和過期時 recalcStats）
+    if (this.rbuff && this.rbuffs && this.rbuff('curse')) m.all += NV.SPECIALS.find((x) => x.key === 'curse').all;
     return m;
   },
 
@@ -185,6 +188,8 @@ Object.assign(NV.Slime.prototype, {
     let v = this.stats.dropMul;
     if (zid === 2 && this.hasT('loveTaste')) v += 0.05;
     if (E && E.active('meteor')) v += 0.30;
+    if (this.rbuff('churro')) v *= NV.SPECIALS.find((x) => x.key === 'churro').drop;
+    if (this.rbuff('curse')) v *= NV.SPECIALS.find((x) => x.key === 'curse').drop;
     return v;
   },
 
@@ -215,7 +220,8 @@ Object.assign(NV.Slime.prototype, {
   updateNeeds(realDt) {
     const C = NV.CONFIG, s = this.scene;
     const outside = ['toZone', 'hunting', 'fighting'].includes(this.state);
-    if (outside) this.food = Math.max(0, this.food - realDt / 60 * C.foodPerMin * (this.hasT('bigEater') ? 1.5 : 1));
+    if (this.curseOn && !this.rbuff('curse')) { this.curseOn = false; this.recalcStats(); }   // 詛咒優酪乳過期
+    if (outside && !this.rbuff('carrot')) this.food = Math.max(0, this.food - realDt / 60 * C.foodPerMin * (this.hasT('bigEater') ? 1.5 : 1));
     // 講話後 10 分鐘內心情不掉
     if (s.rt - (this.lastTalkMood ?? -1e9) > C.moodGraceSec) this.mood = Math.max(0, this.mood - realDt / 60 * C.moodDecayPerMin * (this.wears(9) ? 0.5 : 1));
     if (this.mood <= 0 && !this.sulk) {
@@ -267,6 +273,32 @@ Object.assign(NV.Slime.prototype, {
     }
     if (s.events) s.events.onVillageVisit(this);
     // 12-09 第四輪：取消自動捐款（觀眾想存錢會覺得錢不見），王之雕像只收 !捐
+  },
+
+  // !吃 名稱（餐廳食物）／!喝 名稱（藥水鋪飲料）：特殊消耗品。回傳 true＝買到
+  buySpecial(name, quiet, via) {
+    const s = this.scene, V = s.village;
+    const q = String(name || '').trim();
+    const d = NV.SPECIALS.find((x) => x.name === q || x.alias.includes(q) || (q.length >= 2 && x.name.includes(q)));
+    const say = (t, c = '#ffb0a0') => { if (!quiet) s.floatText(this.x, this.y - 56, t, c, 16); return false; };
+    if (!q) return say(via === 'potion' ? '要喝什麼？!喝 紅蘿蔔汁／詛咒優酪乳' : '要吃什麼？!吃 幸運吉拿棒／超級巧克力');
+    if (!d) return say('沒有「' + q + '」這個東西');
+    if (via && via !== d.shop) return say(d.name + (d.shop === 'food' ? '要用 !吃' : '要用 !喝'));
+    const shop = NV.BUILDING_DEFS.find((b) => b.key === d.shop);
+    if (V.level(d.shop) < d.lv) return say(d.name + '要' + (d.shop === 'food' ? '餐廳' : shop.name) + ' ' + d.lv + ' 級才有賣');
+    if (d.key === 'choco' ? this.choco : this.rbuff(d.key)) return say(d.key === 'choco' ? '身上已經有一個超級巧克力了' : d.name + '的效果還在，不能疊加');
+    const price = Math.round(this.income(d.min) * this.priceMul());
+    if (!this.pay(this.income(d.min))) return say(d.name + ' 要 ' + NV.fmtNum(price) + ' 金，錢不夠');
+    if (d.key === 'choco') this.choco = true;
+    else this.setRbuff(d.key, d.sec);
+    if (d.excl && this.rbuffs[d.excl]) delete this.rbuffs[d.excl];
+    if (d.key === 'curse' || d.excl === 'curse') { this.curseOn = !!this.rbuff('curse'); this.recalcStats(); }
+    if (!quiet) s.floatText(this.x, this.y - 56, d.icon + ' 買了' + d.name + '（−' + NV.fmtNum(price) + ' 金）', '#fff3b0', 16);
+    return true;
+  },
+
+  specialIcons() {
+    return NV.SPECIALS.filter((d) => (d.key === 'choco' ? this.choco : this.rbuff(d.key))).map((d) => d.icon).join('');
   },
 
   // 戰鬥中自動喝藥水

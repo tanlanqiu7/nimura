@@ -5,7 +5,7 @@ const path = require('path');
 (async () => {
   const OUT = process.argv[2], SEC = +(process.argv[3] || 40), L = +(process.argv[4] || 25);
   const b = await chromium.launch();
-  const p = await b.newPage({ viewport: { width: 1920, height: 1080 } });
+  const p = await b.newPage({ viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 2 });
   p.on('pageerror', (e) => console.log('ERR', e.message));
   await p.goto('file://' + path.resolve(__dirname, '../index.html') + '?test&speed=1');
   await p.waitForFunction(() => window.NV && NV.scene && NV.scene.village);
@@ -33,19 +33,23 @@ const path = require('path');
   for (let f = 0; f < SEC * 10; f++) {
     const info = await p.evaluate(() => {
       __step(100);
-      const s = NV.scene, bt = s.battles.find((x) => !x.done && x.members.length >= 3);
-      return bt ? { x: bt.x, y: bt.y, n: bt.members.length } : null;
+      const s = NV.scene, bt = s.battles.filter((x) => !x.done && x.members.length >= 3).sort((a, b) => b.members.length - a.members.length)[0];
+      if (!bt) return null;
+      const pts = [...bt.members, ...bt.aliveMonsters];
+      const chase = bt.monsters.filter((m) => m.goal).length;
+      return { x: pts.reduce((a, q) => a + q.x, 0) / pts.length, y: pts.reduce((a, q) => a + q.y, 0) / pts.length, n: bt.members.length, chase };
     });
     if (!info) continue;
+    if (info.chase) globalThis.CH = (globalThis.CH || 0) + 1;
     if (!left && f > SEC * 5) {   // 中途一隻離開
       left = true;
       await p.evaluate(() => { const s = NV.scene, bt = s.battles.find((x) => !x.done && x.members.length >= 3); const sl = bt.members[1]; bt.removeSlime(sl); sl.setState('toVillage'); s.floatText(sl.x, sl.y - 40, '離開', '#ffcc66', 20); });
     }
-    const W = 760, H = 430;
-    const cx = Math.max(0, Math.min(1920 - W, info.x - W / 2 - 40)), cy = Math.max(0, Math.min(1080 - H, info.y - H / 2));
+    const W = 560, H = 315;
+    const cx = Math.max(0, Math.min(1920 - W, info.x - W / 2)), cy = Math.max(0, Math.min(1080 - H, info.y - H / 2));
     if (!globalThis.CLIP) globalThis.CLIP = { x: cx, y: cy, width: W, height: H };   // 鏡頭固定在第一場
     await p.screenshot({ path: `${OUT}/f${String(n++).padStart(4, '0')}.png`, clip: globalThis.CLIP });
   }
-  console.log('frames', n);
+  console.log('frames', n, 'chaseFrames', globalThis.CH || 0);
   await b.close();
 })();

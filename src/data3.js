@@ -109,6 +109,19 @@ NV.BUILD_FX = {
   gacha:    { off: [0, 0, 0.10, 0.20, 0.30] },               // 扭蛋價格 −%
 };
 
+// ---------- 特殊食物／藥水（第五輪）：食物 !吃 名稱（餐廳）、飲料 !喝 名稱（藥水鋪） ----------
+// 價格＝買的人等級的每分標準收入 × min（畫面顯示真實金額）。同一種不能疊加；吉拿棒與詛咒優酪乳互斥。
+NV.SPECIALS = [
+  { key: 'carrot', name: '紅蘿蔔汁',   icon: '🥕', shop: 'potion', lv: 2, min: 30, sec: 3600, alias: ['紅蘿蔔', '蘿蔔汁', '蘿蔔'],
+    desc: '60 分鐘內飽足不下降' },
+  { key: 'curse',  name: '詛咒優酪乳', icon: '😈', shop: 'potion', lv: 3, min: 40, sec: 1800, alias: ['詛咒', '詛咒優格'],
+    desc: '30 分鐘全能力 +8%，掉寶率 −50%', all: 0.08, drop: 0.5, excl: 'churro' },
+  { key: 'churro', name: '幸運吉拿棒', icon: '🥖', shop: 'food',   lv: 2, min: 60, sec: 1800, alias: ['吉拿棒', '幸運'],
+    desc: '30 分鐘掉寶率 +50%', drop: 1.5, excl: 'curse' },
+  { key: 'choco',  name: '超級巧克力', icon: '🍫', shop: 'food',   lv: 3, min: 40, alias: ['巧克力', '超巧'],
+    desc: '下次倒地時原地用 30% 體力站起來（一次，最多 1 個）', revive: 0.3 },
+];
+
 // ---------- 扭蛋 ----------
 NV.GACHA = {
   priceMinutes: 10,               // 一抽約 10 分鐘收入（隨等級段）
