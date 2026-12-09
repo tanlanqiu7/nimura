@@ -234,7 +234,7 @@ NV.BossFight = class extends NV.Battle {
       case 3: // 皮卡卡
         if (this.t.a >= 12) {
           this.t.a = 0; this.shout('雷霆審判！');
-          U.shuffle(all()).slice(0, 4).forEach((x) => this.hurt(x, m.atk * 4, m));   // 第五輪：傷害×2、劈中 4 人
+          U.shuffle(all()).slice(0, NV.CONFIG.pikaThunderN).forEach((x) => this.hurt(x, m.atk * NV.CONFIG.pikaThunderMul, m));   // 第五輪：傷害×2、劈中 4 人
         }
         if (this.t.b >= 30) { this.t.b = 0; this.rollDice(); }
         if (!this.fruitUsed && m.hp / m.maxHp <= 0.2) {

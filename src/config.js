@@ -103,6 +103,8 @@ NV.CONFIG = {
   goldenHits: 30,              // 金色薯來姆被打幾下會倒（每下給 1 分鐘收入）
   // 倉庫小偷：等級＝中位數 +2、攻擊 1.2 倍；血量隨回村防守人數（每人 thiefHpPerDefender 倍同級小怪血量，5 隻平分）
   thiefMinMedian: 10,          // 中位數等級到這裡以後才會隨機出現（主播 !事件 不受限）
+  // 皮卡卡雷霆審判（第五輪：×2→×4、3→4 人）
+  pikaThunderMul: 4, pikaThunderN: 4,
   // 經驗分成權重（第五輪）：補血 ×3、buff ×1
   expHealWeight: 3, expBuffWeight: 1,
   thiefCount: 5, thiefLvAdd: 2, thiefAtkMul: 1.2, thiefHpPerDefender: 12, thiefReward: 30, thiefSteal: 0.05,

@@ -384,8 +384,8 @@ NV.MainScene = class extends Phaser.Scene {
       case '!排行': case '!rank': return this.showBoard();
       case '!轉': case '!c': return this.cmdJob(sl, n);
       case '!買': case '!b': return this.cmdBuy(sl);
-      case '!吃': case '!e': return sl && sl.buySpecial(args.join(''), false, 'food');     // 餐廳：幸運吉拿棒、超級巧克力
-      case '!喝': case '!dr': return sl && sl.buySpecial(args.join(''), false, 'potion');  // 藥水鋪：紅蘿蔔汁、詛咒優酪乳
+      case '!吃': return sl && sl.buySpecial(args.join(''), false, 'food');     // 餐廳：幸運吉拿棒、超級巧克力
+      case '!喝': return sl && sl.buySpecial(args.join(''), false, 'potion');  // 藥水鋪：紅蘿蔔汁、詛咒優酪乳
       case '!跟': case '!f': return this.cmdFollow(sl, args.join(' '));
       case '!boss': return this.bossMgr.request(sl, n);
       case '!蓋': case '!v': return this.village.castVote(sl, n);

@@ -12,13 +12,22 @@ const path = require('path');
   p.on('console', (m) => console.log(m.text()));
   await p.goto('file://' + path.resolve(__dirname, '../index.html'));
   await p.waitForFunction(() => window.NV && NV.scene && NV.scene.village);
-  const r = await p.evaluate(([N, H, ALL, PIKA, PIKATEST, PIKAREPS, NODONATE, HITGROUP, PIKAHP, NOSPECIAL, PIKAN]) => {
+  const r = await p.evaluate(([N, H, ALL, PIKA, PIKATEST, PIKAREPS, NODONATE, HITGROUP, PIKAHP, NOSPECIAL, PIKAN, CFG]) => {
     const s = NV.scene, U = NV.util, C = NV.CONFIG; s.game.loop.sleep();
+    Object.assign(C, CFG);   // CFG='{"pikaThunderMul":3}' 可暫時蓋 config
     // 特殊食物／藥水購買次數（第五輪）
     const SP = {}, osp = NV.Slime.prototype.buySpecial;
     NV.Slime.prototype.buySpecial = function (n, q) { const r = osp.call(this, n, q); if (r) { const k = this.kind + ':' + n; SP[k] = (SP[k] || 0) + 1; } return r; };
     let chocoUsed = 0; const otd = NV.Slime.prototype.takeDamage;
-    NV.Slime.prototype.takeDamage = function (d) { const c = this.choco; const r = otd.call(this, d); if (c && !this.choco) chocoUsed++; return r; };
+    const DSRC = {};   // 倒地來源：每小時 × 戰鬥種類
+    NV.Slime.prototype.takeDamage = function (d) {
+      const c = this.choco, b = this.battle; const r = otd.call(this, d); if (c && !this.choco) chocoUsed++;
+      if (this.state === 'ghost') {
+        const kind = !b ? 'other' : b.isBoss ? 'boss' : b.band ? (b.fierce ? 'surge' : 'band') : (b.kind || 'event');
+        const h = Math.floor(s.rt / 3600) + 1; const e = (DSRC[h] = DSRC[h] || {}); e[kind] = (e[kind] || 0) + 1;
+      }
+      return r;
+    };
     const events = [];
     const yogurt = { n: 0, got: 0 };
     const T = () => +(s.rt / 3600).toFixed(2);
@@ -185,6 +194,7 @@ const path = require('path');
       + '（每 ' + (drops.zone[z] ? Math.round(zoneSec[z] / 60 / drops.zone[z]) : '-') + ' 分一個）、不限區 ' + drops.any[z]
       + '（每 ' + (drops.any[z] ? Math.round(zoneSec[z] / 60 / drops.any[z]) : '-') + ' 分一個）').join('\n') + '\n頭目寶物 ' + drops.boss + '、其他來源 ' + drops.other;
     events.push('事件次數 ' + JSON.stringify(evs));
+    events.push('倒地來源（每小時） ' + JSON.stringify(DSRC));
     events.push('特殊食物藥水購買 ' + JSON.stringify(SP) + '　巧克力救起 ' + chocoUsed + ' 次');
     events.push('天降優酪乳 ' + yogurt.n + ' 次，平均每次 ' + (yogurt.n ? (yogurt.got / yogurt.n).toFixed(1) : '-') + ' 人拿到（共 ' + N + ' 人）');
     const inc = Object.keys(earn).sort((a, b) => a - b).map((b) => 'Lv' + b + ' ' + Math.round(earn[b].g / Math.max(1, earn[b].sec) * 60) + '（企劃 ' + C.incomePerMin(+b) + '，殺 ' + ((earn[b].k || 0) / Math.max(1, earn[b].sec) * 60).toFixed(1) + '/分）').join('  ');
@@ -193,7 +203,7 @@ const path = require('path');
       final: list.map((x) => NV.JOBS[x.job].name + x.level).join(' '), storage: s.village.storage, levels: s.village.levels,
       gold: list.map((x) => x.gold).join(' '), equip: list.map((x) => Object.values(x.equip).join('')).join(' ') };
   }, [N, H, process.env.ALL || '', parseInt(process.env.PIKA || '45', 10),
-    (process.env.PIKATEST || '').split(',').filter(Boolean).map(Number), parseInt(process.env.PIKAREPS || '4', 10), !!process.env.NODONATE, process.env.HIT || 'semi', (process.env.PIKAHP || '').split(',').filter(Boolean).map(Number), !!process.env.NOSPECIAL, (process.env.PIKAN || '').split(',').filter(Boolean).map(Number)]);
+    (process.env.PIKATEST || '').split(',').filter(Boolean).map(Number), parseInt(process.env.PIKAREPS || '4', 10), !!process.env.NODONATE, process.env.HIT || 'semi', (process.env.PIKAHP || '').split(',').filter(Boolean).map(Number), !!process.env.NOSPECIAL, (process.env.PIKAN || '').split(',').filter(Boolean).map(Number), JSON.parse(process.env.CFG || '{}')]);
   const marks = [5, 10, 15, 20, 25, 30, 32, 35, 40, 45, 50];
   console.log('中位數等級到達時間（小時）：' + marks.map((L) => 'Lv' + L + '=' + (r.hit[L] ?? '-')).join('  '));
   console.log(r.events.join('\n'));
