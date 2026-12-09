@@ -246,7 +246,7 @@ NV.MainScene = class extends Phaser.Scene {
       const t = V.tally();
       lines.push('🗳 建築投票 剩 ' + Math.ceil(V.vote.endAt - this.rt) + ' 秒');
       V.vote.options.forEach((o, i) => {
-        lines.push('  !蓋 ' + (i + 1) + '　' + V.optionName(o) + (o.cost ? '（' + V.costText(o.cost) + '）' : '') + '　' + t[i] + ' 票');
+        lines.push('  !蓋 ' + (i + 1) + '　' + V.optionName(o) + (o.cost ? '（' + V.costText(o.cost) + '）' : '') + (o.key === 'smithy' ? '　⚒ 下一階裝備要它' : '') + '　' + t[i] + ' 票');
       });
     }
     this.panelBg.clear();

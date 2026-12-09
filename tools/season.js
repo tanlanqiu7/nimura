@@ -1,5 +1,5 @@
 // 整局節奏模擬：N 隻假觀眾從 Lv1 開始玩 H 小時，自動轉職、買裝、換區、投票、召喚頭目
-// 用法：node tools/season.js [人數=10] [小時=25]（WAITGEAR=1 頭目輸了先刷裝備再打；PIKA=44 改假觀眾挑戰皮卡卡的中位數等級，預設 45）
+// 用法：node tools/season.js [人數=10] [小時=25]（召喚與投票規則見下方「最後一輪」註解；PIKA=44 改假觀眾挑戰皮卡卡的中位數等級，預設 45）
 // 觀眾分佈照泥球台上（2026-12-09）：30% 活躍（每 5 分鐘講話、每 10 分鐘做決定）、50% 半活躍（每 30 分鐘左右連講 2～3 句並做決定）、
 // 20% 潛水（每 60 分鐘左右才下一次指令）。環境變數 ALL=active 可改成全部活躍。升級節奏（hit/JSON）看半活躍組（一般觀眾）的中位數，HIT=active 改看活躍組。
 const { chromium } = require('playwright');
@@ -194,25 +194,34 @@ const path = require('path');
       // 每 10 分鐘：活躍觀眾做決定
       if (t % (10 * 60 * 1000) === 0) {
         for (const x of group('active')) decide(x);
-        const lv = U.median(group('active').map((x) => x.level));
+        // 最後一輪（第八輪之三）召喚規則：
+        // 1. 第一次打：參戰者（在線全部）中位數等級到頭目等級（艾比可 20、千松雷 36；皮卡卡用 45＝企劃「Lv45 約五成」，50 幾乎等不到）
+        // 2. 輸了：先刷，等一半以上的人每個部位都換上「鍛造屋目前能買、自己等級能穿」的最高階再打
+        // 3. 贏過：冷卻好就可以再打（刷）
+        const all0 = [...s.slimes.values()], lv = U.median(all0.map((x) => x.level));
         if (!s.boss && s.village.level('altar') && s.rt >= s.bossMgr.cooldownUntil) {
           for (const bd of NV.BOSSES.slice().reverse()) {
-            // 皮卡卡（12-09 第四輪）：實台沒有等級限制，假觀眾中位數 Lv45 就去挑戰（PIKA=等級 可改）
-            const need = bd.zone === 3 ? PIKA : bd.lv - 2;
-            // 第八輪 WAITGEAR=1：這隻頭目輸過，就等全隊裝備（最低部位）中位數升到頭目等級階（艾比可 20、千松雷 35、皮卡卡 45）再打；鍛造屋上限較低就等到鍛造屋上限
-            if (WAITGEAR && LOST[bd.zone]) { let want = bd.zone === 3 ? 45 : Math.floor(bd.lv / 5) * 5;
-              // 鍛造屋升級要的頭目素材就是這隻頭目掉的（千松雷 35 階要鍛造屋 3 級，而那要千松雷的殼）：只等到鍛造屋目前上限，免得卡死
-              if (NV.BUILDING_DEFS.find((d) => d.key === 'smithy').boss === bd.material) want = Math.min(want, C.smithyCap[s.village.level('smithy')] || 0);
-              const eqm = U.median([...s.slimes.values()].map((x) => C.equipTiers[Math.min(...NV.EQUIP_SLOTS.map((q) => x.equip[q]))] || 0));
-              if (eqm < want) continue; }
-            if (NV.ZONES[bd.zone - 1].unlocked && lv >= need) { if (!NOSPECIAL) for (const x of s.slimes.values()) if (x.kind !== 'lurk' && x.gold > x.income(60)) x.buySpecial('詛咒', true, 'potion'); s.bossMgr.start(bd.zone); events.push(T() + 'h 召喚 ' + bd.short + '（活躍中位數 Lv' + Math.floor(lv) + '）'); break; }
+            if (!NV.ZONES[bd.zone - 1].unlocked) continue;
+            let ok;
+            if (!(bd.zone in LOST)) ok = lv >= (bd.zone === 3 ? PIKA : bd.lv);
+            else if (LOST[bd.zone]) ok = all0.filter((x) => Math.min(...NV.EQUIP_SLOTS.map((q) => x.equip[q])) >= s.maxEquipTier(x)).length * 2 >= all0.length;
+            else ok = true;
+            if (ok) { if (!NOSPECIAL) for (const x of s.slimes.values()) if (x.kind !== 'lurk' && x.gold > x.income(60)) x.buySpecial('詛咒', true, 'potion'); s.bossMgr.start(bd.zone); events.push(T() + 'h 召喚 ' + bd.short + '（全體中位數 Lv' + Math.floor(lv) + '）'); break; }
           }
         }
       }
       if (t % (5 * 3600 * 1000) === 0) byHour.push(T() + 'h 等級中位數 ' + kinds.map((k) => k + ' Lv' + Math.floor(U.median(group(k).map((x) => x.level)))).join('　')
         + '　訓練場 ' + all.filter((x) => x.sulk).length + ' 隻');
       if (s.village.vote && !s.village.vote.ballots.size) {
-        for (const x of s.slimes.values()) s.village.castVote(x, U.randInt(1, 2));
+        // 建築投票：七成照優先順序（開區的瞭望塔、2 轉要的公會 → 鍛造屋（能解鎖下一階裝備時）→ 其他 → 再存一下），三成隨便投
+        const V = s.village, opts = V.vote.options;
+        const rank = (o) => { if (o.skip) return 3; if (o.key === 'watchtower' || o.key === 'guild') return 0;
+          if (o.key === 'smithy' && U.median(all.map((x) => x.level)) > (C.smithyCap[V.level('smithy')] || 0)) return 1; return 2; };
+        for (const x of s.slimes.values()) {
+          let n = U.randInt(1, 2);
+          if (Math.random() < 0.7 && opts.length === 2 && rank(opts[0]) !== rank(opts[1])) n = rank(opts[0]) < rank(opts[1]) ? 1 : 2;
+          V.castVote(x, n);
+        }
       }
       if (t === 4 * 3600 * 1000 || t === 14 * 3600 * 1000) SNAPS[t / 3600000] = { levels: Object.assign({}, s.village.levels), statue: s.village.statueStage(), ends: [...s.slimes.values()].map((x) => ({ kind: x.kind, lv: x.level, treasures: Object.assign({}, x.treasures), relic: x.relic })) };
       if (t % (3600 * 1000) === 0) {
