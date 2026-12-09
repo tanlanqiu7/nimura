@@ -19,6 +19,23 @@ const path = require('path');
     const SP = {}, osp = NV.Slime.prototype.buySpecial;
     NV.Slime.prototype.buySpecial = function (n, q) { const r = osp.call(this, n, q); if (r) { const k = this.kind + ':' + n; SP[k] = (SP[k] || 0) + 1; } return r; };
     let chocoUsed = 0; const otd = NV.Slime.prototype.takeDamage;
+    // ---- 分析用統計（12-09 第五輪回饋）----
+    const ST = {};       // 等級段 → 狀態 → 秒（每隻每秒記一次）
+    const BANDS = {};    // 等級段 → 'z區-段' → 戰鬥秒數
+    const GEAR = {};     // 等級段 → { sec, eq（身上最低裝備等級）, cap（鍛造屋與等級允許的最高）, lvAllowed（只看等級） }
+    const WOOD = { src: {}, use: {} };
+    const ZT = {};       // 觀眾 → 各區打怪秒數
+    const oam = NV.Village.prototype.addMaterial;
+    NV.Village.prototype.addMaterial = function (k, n, sl) {
+      if (k === 'wood') { const st = new Error().stack.split('\n')[2] || ''; const f = /at (?:\S+\.)?(\w+)/.exec(st); const key = f ? f[1] : '?'; WOOD.src[key] = (WOOD.src[key] || 0) + n; }
+      return oam.call(this, k, n, sl);
+    };
+    const obu = NV.Village.prototype.build;
+    NV.Village.prototype.build = function (key) {
+      const before = this.storage.wood; const r = obu.call(this, key);
+      if (r) { const used = before - this.storage.wood; if (used > 0) WOOD.use[key + ' ' + this.levels[key] + '級'] = (WOOD.use[key + ' ' + this.levels[key] + '級'] || 0) + used; }
+      return r;
+    };
     const DSRC = {};   // 倒地來源：每小時 × 戰鬥種類
     NV.Slime.prototype.takeDamage = function (d) {
       const c = this.choco, b = this.battle; const r = otd.call(this, d); if (c && !this.choco) chocoUsed++;
@@ -113,6 +130,22 @@ const path = require('path');
       if (t % 1000 === 0) for (const [x, at] of yogTalk) if (s.rt >= at) { say(x); yogTalk.delete(x); }
       if (t % 1000 === 0) for (const x of s.slimes.values()) {
         const z = s.zoneAt(x);
+        {
+          const b = Math.min(45, Math.floor(x.level / 5) * 5);
+          const e = (ST[b] = ST[b] || {}); const stt = x.battle && x.battle.isBoss ? 'boss' : x.battle && !x.battle.band ? 'event' : x.state; e[stt] = (e[stt] || 0) + 1;
+          if (x.state === 'fighting' && x.battle && x.battle.band) {
+            const bi = x.battle.zone.bands.indexOf(x.battle.band); const k = x.battle.zone.id + '-' + (bi + 1);
+            const bb = (BANDS[b] = BANDS[b] || {}); bb[k] = (bb[k] || 0) + 1;
+          }
+          if (['hunting', 'fighting'].includes(x.state)) {
+            const g = (GEAR[b] = GEAR[b] || { sec: 0, eq: 0, cap: 0, lv: 0 });
+            const lo = Math.min(...NV.EQUIP_SLOTS.map((q) => x.equip[q])); g.sec++;
+            g.eq += lo >= 0 ? C.equipTiers[lo] : 0;
+            const mt = s.maxEquipTier(x); g.cap += mt >= 0 ? C.equipTiers[mt] : 0;
+            let la = 0; C.equipTiers.forEach((lv) => { if (lv <= x.level) la = lv; }); g.lv += la;
+          }
+          if (z && ['hunting', 'fighting'].includes(x.state)) { const zt = (ZT[x.id] = ZT[x.id] || { kind: x.kind, 1: 0, 2: 0, 3: 0 }); zt[z]++; }
+        }
         if (z && ['hunting', 'fighting'].includes(x.state)) {
           zoneSec[z]++;
           const b = Math.min(50, Math.floor(x.level / 5) * 5) || 1; (earn[b] = earn[b] || { g: 0, sec: 0, k: 0 }).sec++;
@@ -195,6 +228,7 @@ const path = require('path');
       + '（每 ' + (drops.any[z] ? Math.round(zoneSec[z] / 60 / drops.any[z]) : '-') + ' 分一個）').join('\n') + '\n頭目寶物 ' + drops.boss + '、其他來源 ' + drops.other;
     events.push('事件次數 ' + JSON.stringify(evs));
     events.push('倒地來源（每小時） ' + JSON.stringify(DSRC));
+    events.push('ANALYSIS ' + JSON.stringify({ ST, BANDS, GEAR, WOOD, ZT: Object.values(ZT), earn }));
     events.push('特殊食物藥水購買 ' + JSON.stringify(SP) + '　巧克力救起 ' + chocoUsed + ' 次');
     events.push('天降優酪乳 ' + yogurt.n + ' 次，平均每次 ' + (yogurt.n ? (yogurt.got / yogurt.n).toFixed(1) : '-') + ' 人拿到（共 ' + N + ' 人）');
     const inc = Object.keys(earn).sort((a, b) => a - b).map((b) => 'Lv' + b + ' ' + Math.round(earn[b].g / Math.max(1, earn[b].sec) * 60) + '（企劃 ' + C.incomePerMin(+b) + '，殺 ' + ((earn[b].k || 0) / Math.max(1, earn[b].sec) * 60).toFixed(1) + '/分）').join('  ');

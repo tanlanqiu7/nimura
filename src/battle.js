@@ -116,7 +116,7 @@ NV.Battle = class {
   // 第五輪：補血權重 ×expHealWeight；buff（光環減傷、暈眩／冰凍擋下的傷害）也算貢獻
   contribOf(sl) {
     const o = this.st(sl), C = NV.CONFIG;
-    return o.dmg + o.tank + o.heal * (C.expHealWeight || 1) + o.buff * (C.expBuffWeight || 1);
+    return o.dmg + o.tank * (C.expTankWeight || 1) + o.heal * (C.expHealWeight || 1) + o.buff * (C.expBuffWeight || 1);
   }
 
   // 控場算 buff 貢獻：怪被定住期間少打的傷害（只算新增的秒數）

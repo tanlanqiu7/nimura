@@ -106,7 +106,7 @@ NV.CONFIG = {
   // 皮卡卡雷霆審判（第五輪：×2→×4、3→4 人）
   pikaThunderMul: 4, pikaThunderN: 4,
   // 經驗分成權重（第五輪）：補血 ×3、buff ×1
-  expHealWeight: 3, expBuffWeight: 1,
+  expHealWeight: 3, expBuffWeight: 1, expTankWeight: 1,
   thiefCount: 5, thiefLvAdd: 2, thiefAtkMul: 1.2, thiefHpPerDefender: 12, thiefReward: 30, thiefSteal: 0.05,
   choiceMin: 15,
   rerollMinutes: 5,            // 洗天賦：身上每 1 個天賦多 5 分鐘收入
