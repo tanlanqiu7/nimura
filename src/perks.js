@@ -266,11 +266,7 @@ Object.assign(NV.Slime.prototype, {
       this.setRbuff('onsen', FX.onsen.min * 60, FX.onsen.all[on]);
     }
     if (s.events) s.events.onVillageVisit(this);
-    // 裝備已經買滿（當前等級能買的最高階）→ 多的錢自動捐給王之雕像，留一筆備用
-    if (NV.EQUIP_SLOTS.every((k) => this.equip[k] >= s.maxEquipTier(this))) {
-      const extra = this.gold - this.income(C.statueReserveMin);
-      if (extra > 0) V.donate(this, extra);
-    }
+    // 12-09 第四輪：取消自動捐款（觀眾想存錢會覺得錢不見），王之雕像只收 !捐
   },
 
   // 戰鬥中自動喝藥水

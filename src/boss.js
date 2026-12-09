@@ -121,13 +121,14 @@ NV.BossFight = class extends NV.Battle {
     const C = NV.CONFIG, def = b.def, z = NV.ZONES[def.zone - 1];
     super(scene, z, null, z.arena.x, z.arena.y, def.lv);
     this.isBoss = true;
+    this.fierce = true;
     this.mgr = mgr;
     this.info = b;
     this.def = def;
     this.endAt = scene.rt + C.bossTimeLimitSec;
     this.t = { a: 0, b: 0, c: 0, d: 0 };       // 招式計時（遊戲秒）
     const n = Math.max(3, b.participants.size);
-    const base = NV.monsterStats(def.lv, { hpMul: 1, atkMul: 1 });
+    const base = NV.monsterStats(def.lv, { hpMul: 1, atkMul: 1 }, true);
     this.boss = this.addMonster({
       kind: { name: def.name, color: def.color }, lv: def.lv, label: def.name, isBoss: true, r: 44,
       x: z.arena.x + 60, y: z.arena.y,

@@ -25,8 +25,8 @@ NV.Village = class {
     let c;
     if (lv === 1) c = { powder: 100 };
     else if (lv === 2) c = { powder: 150, wood: 100 };
-    else if (lv === 3) c = { powder: 200, wood: 150, chaos: 100 };
-    else c = { powder: 200, wood: 150, chaos: 100, [d.boss || 'batter']: 5 };
+    else if (lv === 3) c = { powder: 100, wood: 250, chaos: 250 };      // 12-09 第四輪：粉不夠、木碎過多
+    else c = { powder: 100, wood: 250, chaos: 250, [d.boss || 'batter']: 5 };
     const mul = C.buildCostMul * (lv === 1 && d.discount1 ? d.discount1 : 1);
     for (const k of Object.keys(c)) if (!['batter', 'shell', 'dice'].includes(k)) c[k] = Math.round(c[k] * mul);
     return c;

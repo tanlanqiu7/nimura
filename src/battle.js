@@ -1,9 +1,10 @@
 // 泥村物語 原型：自動臨時組隊戰鬥（一群 1～4 隻怪，附近的薯來姆自動加入）＋技能
 window.NV = window.NV || {};
 
-NV.monsterStats = (lv, kind) => ({
+// fierce：菁英、怪物潮、頭目、小偷用原本較兇的等級加成
+NV.monsterStats = (lv, kind, fierce) => ({
   maxHp: Math.round((30 + 15 * (lv - 1)) * kind.hpMul),
-  atk: (4 + 1.4 * (lv - 1)) * kind.atkMul * NV.CONFIG.monsterAtkMul(lv),
+  atk: (4 + 1.4 * (lv - 1)) * kind.atkMul * (fierce ? NV.CONFIG.fierceAtkMul : NV.CONFIG.monsterAtkMul)(lv),
   def: 1 + 0.8 * (lv - 1),
   atkInterval: 2.2,
   exp: 8 + 5 * (lv - 1),
@@ -56,6 +57,7 @@ NV.Battle = class {
     if (band) {
       // 先 1～2 隻，有人加入再加怪；怪物潮的區域加倍
       const surge = scene.events && scene.events.zoneOf('surge') === zone.id;
+      this.fierce = surge;
       const n = surge ? U.randInt(2, 4) : U.randInt(1, 2);
       for (let i = 0; i < n; i++) this.addMonster();
     }
@@ -66,7 +68,8 @@ NV.Battle = class {
     const U = NV.util, s = this.scene;
     const kind = opts.kind || this.band.monster;
     const lv = opts.lv || U.clamp(this.level + U.randInt(-1, 0), this.band.lv[0], this.band.lv[1]);
-    const st = Object.assign(NV.monsterStats(lv, kind), opts.stats || {});
+    const st = Object.assign(NV.monsterStats(lv, kind, this.fierce), opts.stats || {});
+    if (this.band) st.gold = Math.max(1, Math.round(st.gold * (NV.CONFIG.zoneGoldMul[this.zone.id] || 1)));
     const i = this.monsters.length;
     const m = {
       kind, lv, ...st, hp: st.maxHp,
@@ -427,6 +430,7 @@ NV.Battle = class {
       m.timer = m.atkInterval * U.rand(0.9, 1.1);
       const t = this.pickSlimeTarget(m, alive);
       s.tweens.add({ targets: m.sprite, x: m.x - 12, duration: 90, yoyo: true });
+      if (this.kite(t)) continue;
       this.hurt(t, m.atk, m);
     }
 
@@ -437,6 +441,33 @@ NV.Battle = class {
   }
 
   updateExtra() {}
+
+  // 遠程脆皮被小怪打到前自動後退躲開（只在一般小怪戰；菁英、小偷、頭目不能遛）。
+  // 範圍：自己站位往後 kiteBack 像素的「後排」；已經在後排就只上下小移，不會越跑越遠。
+  // 冷卻 kiteCdSec 秒，移動中不能攻擊、退完再停 kitePauseSec 秒（遛怪的代價）。回傳 true 表示這一下躲開了。
+  kite(sl) {
+    const C = NV.CONFIG, U = NV.util, now = this.scene.gt;
+    if (!this.band || !C.kiteJobs.includes(sl.job) || sl.state !== 'fighting') return false;
+    if ((sl.kiteCd || 0) > now) return false;
+    sl.kiteCd = now + C.kiteCdSec * U.rand(0.9, 1.1);
+    const i = this.slimes.indexOf(sl);
+    const home = this.slotPos(i < 0 ? 0 : i);
+    const back = home.x - C.kiteBack;
+    const r = this.zone.hunt;
+    let x, y;
+    if (sl.x > back + 8) { x = back; y = sl.y + U.rand(-10, 10); }          // 還在站位 → 退到後排
+    else {                                                                    // 已在後排 → 上下小移
+      x = back;
+      y = sl.y + (sl.y > home.y ? -1 : 1) * U.rand(C.kiteSide * 0.5, C.kiteSide);
+    }
+    y = U.clamp(y, home.y - C.kiteSide, home.y + C.kiteSide);
+    x = U.clamp(x, r.x + 10, r.x + r.w - 10);
+    y = U.clamp(y, r.y + 10, r.y + r.h - 10);
+    sl.path = [{ x, y }];
+    sl.attackTimer = Math.max(sl.attackTimer || 0, 0) + C.kitePauseSec;
+    this.scene.floatText(sl.x, sl.y - 24, '後退', '#bfe6ff', 13);
+    return true;
+  }
 
   expShare(sl, members) {
     if (members.length === 1) return 1;

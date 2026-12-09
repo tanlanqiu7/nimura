@@ -1,5 +1,5 @@
 # 依整局模擬結果反推 config.expTable，讓中位數等級的到達時間接近企劃節奏
-# 用法：python3 tools/calibrate.py [人數=10]（看活躍組的中位數）
+# 用法：python3 tools/calibrate.py [人數=10]（看半活躍組＝一般觀眾的中位數，season.js 的 HIT 可改）
 import json, re, subprocess, sys, os
 here = os.path.dirname(os.path.abspath(__file__))
 cfg = os.path.join(here, '..', 'src', 'config.js')

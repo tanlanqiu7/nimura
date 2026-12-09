@@ -7,6 +7,7 @@ NV.EventFight = class extends NV.Battle {
     super(scene, opt.zone, null, opt.x, opt.y, opt.lv);
     this.mgr = mgr;
     this.kind = opt.kind;
+    this.fierce = true;
     this.wide = true;               // 同區的薯來姆都會過來
     this.maxSlimes = 14;
     this.endAt = scene.rt + opt.sec;
@@ -77,7 +78,8 @@ NV.EventManager = class {
     const U = NV.util;
     let r = Math.random(), type = 'weather';
     for (const [t, p] of NV.EVENT_TYPES) { if (r < p) { type = t; break; } r -= p; }
-    const pool = NV.EVENTS.filter((e) => e.type === type);
+    // 倉庫小偷：中位數 Lv10 以後才會出（12-09 第四輪，太早出大家打不贏）
+    const pool = NV.EVENTS.filter((e) => e.type === type && !(e.key === 'thief' && this.scene.medianLevel < NV.CONFIG.thiefMinMedian));
     this.start(U.pick(pool).key);
   }
 
@@ -126,7 +128,7 @@ NV.EventManager = class {
         const x = band.x ? (band.x[0] + band.x[1]) / 2 : z.gate.x + (Math.random() < 0.5 ? -1 : 1) * (band.dist[0] + band.dist[1]) / 2;
         const y = band.x ? z.hunt.y + z.hunt.h / 2 : z.hunt.y + z.hunt.h / 2;
         const f = new NV.EventFight(s, this, { zone: z, x, y, lv: mlv, kind: def.key, sec: def.min * 60 });
-        const base = NV.monsterStats(mlv, band.monster);
+        const base = NV.monsterStats(mlv, band.monster, true);
         if (def.key === 'elite') {
           f.addMonster({ kind: band.monster, lv: mlv, label: '💀菁英 ' + band.monster.name, r: 30, x: x + 40, y,
             stats: { maxHp: base.maxHp * C.eliteHpMul, atk: base.atk * 1.5 } });
@@ -146,7 +148,7 @@ NV.EventManager = class {
         const lv = Math.min(C.maxLevel, Math.max(1, Math.floor(s.medianLevel) + C.thiefLvAdd));
         const f = new NV.EventFight(s, this, { zone, x: 940, y: 455, lv, kind: 'thief', sec: def.min * 60 });
         f.maxSlimes = 99;
-        const base = NV.monsterStats(lv, { hpMul: 1, atkMul: 1 });
+        const base = NV.monsterStats(lv, { hpMul: 1, atkMul: 1 }, true);
         const defenders = [...s.slimes.values()].filter((x) => x.alive && x.state !== 'spawn' && !(s.boss && s.boss.participants.has(x.id))).length;
         const hp = base.maxHp * C.thiefHpPerDefender * Math.max(3, defenders) / C.thiefCount;
         for (let i = 0; i < C.thiefCount; i++) {
