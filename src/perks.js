@@ -76,7 +76,7 @@ Object.assign(NV.Slime.prototype, {
   },
 
   // ---------- 會隨情況變動的加成 ----------
-  // 全能力類（攻擊、防禦都吃）：溫泉、唱片、主播降臨、渾沌符石、炸蝦髮夾
+  // 全能力類（攻擊、防禦、攻速都吃；HP 只吃固定的）：溫泉、唱片、主播降臨、渾沌符石、炸蝦髮夾
   dynAll() {
     const s = this.scene, zid = s.zoneAt(this);
     let v = 0;
@@ -136,7 +136,7 @@ Object.assign(NV.Slime.prototype, {
   },
 
   atkSpdMul() {
-    let v = 1;
+    let v = 1 + this.dynAll();   // 全能力也加攻速
     if (this.lanterns && this.buff('lantern')) v += 0.05 * this.lanterns;
     if (this.buff('lamp')) v += 0.20;
     return v;
