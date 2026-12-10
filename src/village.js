@@ -27,12 +27,26 @@ NV.Village = class {
     else if (lv === 2) c = { powder: 150, wood: 100 };
     else if (lv === 3) c = { powder: 100, wood: 250, chaos: 250 };      // 12-09 第四輪：粉不夠、木碎過多
     else c = { powder: 100, wood: 250, chaos: 250, [d.boss || 'batter']: 5 };
-    const mul = C.buildCostMul * (lv === 1 && d.discount1 ? d.discount1 : 1);
+    const mul = C.buildCostMul * (lv === 1 && d.discount1 ? d.discount1 : 1) * this.costMul();
     for (const k of Object.keys(c)) if (!['batter', 'shell', 'dice'].includes(k)) c[k] = Math.round(c[k] * mul);
     return c;
   }
 
   canAfford(c) { return Object.keys(c).every((k) => this.storage[k] >= c[k]); }
+
+  // 第八輪：建築花費照「過去 1 小時平均在線人數」打折（10 人以上不打折，最低 ×0.5；頭目素材不打折）。
+  // 在線＝1 小時內有講話（跟頭目集合同一個標準）。每 onlineSampleSec 記一次，取最近 1 小時的平均。
+  onlineNow() { const s = this.scene, C = NV.CONFIG; let n = 0; for (const sl of s.slimes.values()) if (s.rt - sl.lastChat <= C.bossActiveSec) n++; return n; }
+  sampleOnline() {
+    const C = NV.CONFIG, rt = this.scene.rt;
+    if (this.nextSampleAt !== undefined && rt < this.nextSampleAt) return;
+    this.nextSampleAt = rt + C.onlineSampleSec;
+    (this.onlineHist = this.onlineHist || []).push(this.onlineNow());
+    const keep = Math.max(1, Math.round(3600 / C.onlineSampleSec));
+    if (this.onlineHist.length > keep) this.onlineHist.splice(0, this.onlineHist.length - keep);
+  }
+  avgOnline() { const h = this.onlineHist; return h && h.length ? h.reduce((a, b) => a + b, 0) / h.length : this.onlineNow(); }
+  costMul() { const C = NV.CONFIG; return Math.min(1, Math.max(C.buildCostMinMul, this.avgOnline() / C.buildCostRefN)); }
 
   costText(c) { return Object.keys(c).map((k) => NV.MATERIALS[k].icon + c[k]).join(' '); }
 
@@ -128,11 +142,11 @@ NV.Village = class {
   }
 
   // ---------- 建造 ----------
-  build(key) {
+  build(key, locked) {
     const d = this.def(key);
     const next = this.level(key) + 1;
     if (next > d.max) return false;
-    const c = this.cost(key, next);
+    const c = locked || this.cost(key, next);
     for (const k of Object.keys(c)) this.storage[k] -= c[k];
     this.levels[key] = next;
     this.applyEffects(key, true);
@@ -154,6 +168,7 @@ NV.Village = class {
   // ---------- 投票 ----------
   update() {
     const C = NV.CONFIG, U = NV.util, rt = this.scene.rt;
+    this.sampleOnline();
     if (this.vote) {
       if (rt >= this.vote.endAt) this.closeVote();
       return;
@@ -213,7 +228,8 @@ NV.Village = class {
       this.scene.banner2('投票結果：再存一下素材');
       return;
     }
-    if (this.canAfford(this.cost(o.key, o.lv)) && this.level(o.key) + 1 === o.lv) this.build(o.key);
+    // 投票開始時已鎖價（o.cost），照鎖的價錢蓋
+    if (this.canAfford(o.cost) && this.level(o.key) + 1 === o.lv) this.build(o.key, o.cost);
   }
 
   // 主播／mod：!指定 建築名（素材夠就直接蓋，投票中也可以）

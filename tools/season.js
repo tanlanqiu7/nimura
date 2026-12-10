@@ -230,6 +230,7 @@ const path = require('path');
         for (const x of s.slimes.values()) zs[x.zone] = (zs[x.zone] || 0) + 1;
         mats.push(T() + 'h 倉庫 粉' + st.powder + ' 木' + st.wood + ' 碎' + st.chaos + '　區域人數 ' + JSON.stringify(zs));
         const gl = [...s.slimes.values()].map((x) => x.gold);
+        mats.push('　　建築花費倍率 ' + s.village.costMul().toFixed(2) + '（1 小時平均在線 ' + s.village.avgOnline().toFixed(1) + '）');
         mats.push('　　雕像捐款 ' + Math.round(s.village.statueGold) + '（第 ' + s.village.statueStage() + ' 階）　身上金幣中位數 ' + Math.round(U.median(gl)));
       }
     }
