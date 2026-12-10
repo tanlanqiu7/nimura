@@ -439,6 +439,7 @@ NV.MainScene = class extends Phaser.Scene {
 
   cmdJoin(m) {
     if (this.slimes.has(m.userId)) return;
+    if (this.banned && this.banned.has(m.userId)) return;   // 主播後台踢出＋這場不能加入
     if (this.slimes.size >= NV.CONFIG.maxSlimes) return;
     const owned = this.skins[m.userId];
     const sl = new NV.Slime(this, { id: m.userId, name: m.name, skin: owned ? owned.cur : -1 });
