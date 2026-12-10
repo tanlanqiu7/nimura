@@ -283,6 +283,7 @@ NV.Battle = class {
       sl.cds[sk.key] = now + sk.cd;
       if (sl.wears(16)) sl.buffs.lamp = { until: now + 5 };          // 雷火冥燈
       this.scene.floatText(sl.x, sl.y - 48, sk.name, '#ffd0ff', 15);
+      if (sl.buff('clone') && sk.key !== 'clone') sl.cloneFlash();   // 影分身期間，分身跟著放技能（畫面）
       if (sl.has('resonance') && Math.random() < NV.SKILL_FX.resonance.chance) {
         this.cast(sl, sk.key);
         this.scene.floatText(sl.x, sl.y - 64, '共鳴！', '#ffd0ff', 14);

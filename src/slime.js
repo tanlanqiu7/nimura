@@ -52,7 +52,11 @@ NV.Slime = class {
     this.bodyG = s.add.graphics();
     this.deco = s.add.text(0, -20, '', U.textStyle(16)).setOrigin(0.5);
     this.gfx = s.add.container(0, 0, [this.bodyG, this.deco]);
+    // 忍者影分身：半透明的分身站在本體斜後方，動作（普攻衝刺、彈跳、轉向）每幀照抄本體。平常隱藏
+    this.cloneG = s.add.graphics();
+    this.cloneGfx = s.add.container(-30, 8, [this.cloneG]).setAlpha(0.5).setVisible(false);
     this.drawBody();
+    this.body.add(this.cloneGfx);
     this.body.add(this.gfx);
     // 排行榜：前 3 名的名牌框、第一名的稱號
     this.frame = s.add.graphics();
@@ -75,12 +79,34 @@ NV.Slime = class {
   }
 
   drawBody() {
-    const g = this.bodyG;
-    g.clear();
-    g.fillStyle(0x000000, 0.18).fillEllipse(0, 14, 38, 10);
-    g.fillStyle(this.color, 1).fillEllipse(0, 0, 40, 32);
-    g.fillStyle(0xffffff, 0.25).fillEllipse(-8, -8, 14, 8);
-    g.fillStyle(0x2a1d12, 1).fillCircle(-7, -1, 3).fillCircle(7, -1, 3);
+    for (const g of [this.bodyG, this.cloneG]) {
+      if (!g) continue;
+      g.clear();
+      g.fillStyle(0x000000, 0.18).fillEllipse(0, 14, 38, 10);
+      g.fillStyle(this.color, 1).fillEllipse(0, 0, 40, 32);
+      if (g === this.cloneG) g.lineStyle(2, 0xb8a8ff, 1).strokeEllipse(0, 0, 40, 32);
+      g.fillStyle(0xffffff, 0.25).fillEllipse(-8, -8, 14, 8);
+      g.fillStyle(0x2a1d12, 1).fillCircle(-7, -1, 3).fillCircle(7, -1, 3);
+    }
+  }
+
+  // 影分身：buff 期間顯示分身，位置偏移、衝刺、縮放跟本體同步（傷害 ×2 在 battle.hit 算，分身本身不打、不會被打）
+  updateClone() {
+    if (!this.cloneGfx) return;
+    const on = !!this.buff('clone') && this.alive;
+    if (on && !this.cloneGfx.visible) this.scene.floatText(this.x - 30, this.y - 30, '分身！', '#c8b8ff', 14);
+    this.cloneGfx.setVisible(on);
+    if (!on) return;
+    const g = this.gfx, dir = g.scaleX < 0 ? -1 : 1;
+    this.cloneGfx.x = -30 * dir + g.x;
+    this.cloneGfx.y = 8 + g.y;
+    this.cloneGfx.setScale(g.scaleX, g.scaleY);
+  }
+
+  // 本體放技能時，分身也閃一下（表示一起放）
+  cloneFlash() {
+    if (!this.cloneGfx || !this.cloneGfx.visible) return;
+    this.scene.tweens.add({ targets: this.cloneGfx, alpha: 0.85, duration: 120, yoyo: true, onComplete: () => this.cloneGfx.setAlpha(0.5) });
   }
 
   // 造型（扭蛋抽到的，跨場保留）。-1＝原本的樣子
@@ -410,6 +436,7 @@ NV.Slime = class {
 
     this.updateNeeds(realDt);
     this.body.setPosition(this.x, this.y).setDepth(this.y);
+    this.updateClone();
     if (this.state === 'fighting') this.drawHp();
   }
 
