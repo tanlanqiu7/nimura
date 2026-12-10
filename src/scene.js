@@ -371,9 +371,15 @@ NV.MainScene = class extends Phaser.Scene {
     const [rawCmd, ...args] = text.replace(/^！/, '!').split(/\s+/);
     const cmd = rawCmd.toLowerCase();
 
-    const prev = this.lastCmd.get(m.userId);
-    if (!m.isMod && prev && prev.text === text && this.time.now - prev.t < C.commandCooldownMs) return;
-    this.lastCmd.set(m.userId, { text, t: this.time.now });
+    // 冷卻（主播、mod 不受限）：每人所有指令共用 commandCooldownMs；部分指令另有各自冷卻 cmdCooldowns。冷卻中直接忽略、不跳字
+    if (!m.isMod) {
+      const now = this.time.now, prev = this.lastCmd.get(m.userId) || { t: -1e12, per: {} };
+      if (now - prev.t < C.commandCooldownMs) return;
+      const grp = Object.keys(C.cmdCooldowns).find((g) => g.split(',').includes(cmd));
+      if (grp && now - (prev.per[grp] || -1e12) < C.cmdCooldowns[grp] * 1000) return;
+      prev.t = now; if (grp) prev.per[grp] = now;
+      this.lastCmd.set(m.userId, prev);
+    }
     const n = parseInt(args[0], 10);
 
     switch (cmd) {
@@ -396,7 +402,7 @@ NV.MainScene = class extends Phaser.Scene {
       case '!抽': case '!g': return this.cmdGacha(sl, n);
       case '!豪華': case '!gg': return this.cmdGacha(sl, 10);
       case '!換': return this.cmdSkinTrade(sl, n);
-      case '!捐': case '!d': return this.cmdDonate(sl);
+      case '!捐': case '!d': return this.cmdDonate(sl, args[0]);
       case '!造型': case '!s': return this.cmdSkin(sl, n);
       case '!選': return this.events.cmdChoice(sl, n);
       case '!開': return this.events.cmdOpen(sl);
@@ -648,10 +654,19 @@ NV.MainScene = class extends Phaser.Scene {
   }
 
   // !捐：捐 10 分鐘收入給王之雕像，拿 5 分鐘經驗
-  cmdDonate(sl) {
+  // !捐（10 分鐘收入）／!捐 5000（金額）／!捐 30%（身上金幣的百分比）。不夠就捐全部；最低 1 分鐘收入
+  cmdDonate(sl, arg) {
     if (!sl) return;
-    const amt = sl.income(NV.CONFIG.statueCmdMin);
-    if (sl.gold < amt) return this.floatText(sl.x, sl.y - 50, '金幣不夠（要 ' + amt + '）', '#ffb0a0');
+    const C = NV.CONFIG;
+    let amt;
+    const a = (arg || '').replace('％', '%');
+    if (!a) amt = sl.income(C.statueCmdMin);
+    else if (a.endsWith('%')) amt = sl.gold * Math.min(100, Math.max(0, parseFloat(a))) / 100;
+    else amt = parseInt(a.replace(/,/g, ''), 10);
+    if (!(amt > 0)) return;
+    amt = Math.floor(Math.min(amt, sl.gold));
+    const min = Math.ceil(sl.income(C.statueDonateMinMin));
+    if (amt < min) return this.floatText(sl.x, sl.y - 50, '最少要捐 ' + NV.fmtNum(min) + ' 金幣', '#ffb0a0');
     this.village.donate(sl, amt);
     this.floatText(sl.x, sl.y - 50, '👑 捐了 ' + NV.fmtNum(amt) + ' 金幣', '#ffd34a');
   }
