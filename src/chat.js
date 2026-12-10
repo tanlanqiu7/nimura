@@ -59,7 +59,7 @@ NV.Chat = class {
       name: name || m[1],
       text: m[2],
       isBroadcaster: badges.includes('broadcaster/'),
-      isMod: tags.mod === '1' || badges.includes('broadcaster/'),
+      isMod: tags.mod === '1',   // 遊戲裡 mod 視為一般觀眾，只有主播有管理指令與免冷卻
     };
   }
 };

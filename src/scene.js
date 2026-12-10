@@ -371,8 +371,8 @@ NV.MainScene = class extends Phaser.Scene {
     const [rawCmd, ...args] = text.replace(/^！/, '!').split(/\s+/);
     const cmd = rawCmd.toLowerCase();
 
-    // 冷卻（主播、mod 不受限）：每人所有指令共用 commandCooldownMs；部分指令另有各自冷卻 cmdCooldowns。冷卻中直接忽略、不跳字
-    if (!m.isMod) {
+    // 冷卻（主播不受限）：每人所有指令共用 commandCooldownMs；部分指令另有各自冷卻 cmdCooldowns。冷卻中直接忽略、不跳字
+    if (!m.isBroadcaster) {
       const now = this.time.now, prev = this.lastCmd.get(m.userId) || { t: -1e12, per: {} };
       if (now - prev.t < C.commandCooldownMs) return;
       const grp = Object.keys(C.cmdCooldowns).find((g) => g.split(',').includes(cmd));
@@ -407,7 +407,7 @@ NV.MainScene = class extends Phaser.Scene {
       case '!選': return this.events.cmdChoice(sl, n);
       case '!開': return this.events.cmdOpen(sl);
     }
-    if (!m.isMod) return;
+    if (!m.isBroadcaster) return;   // 主播專用（mod 視為一般觀眾）
     switch (cmd) {
       case '!召喚': return this.bossMgr.force(n);
       case '!否決': if (this.village.vote) this.village.closeVote('veto'); return;
