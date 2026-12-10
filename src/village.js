@@ -39,6 +39,7 @@ NV.Village = class {
   onlineNow() { const s = this.scene, C = NV.CONFIG; let n = 0; for (const sl of s.slimes.values()) if (s.rt - sl.lastChat <= C.bossActiveSec) n++; return n; }
   sampleOnline() {
     const C = NV.CONFIG, rt = this.scene.rt;
+    if (this.bootRt === undefined) this.bootRt = rt;
     if (this.nextSampleAt !== undefined && rt < this.nextSampleAt) return;
     this.nextSampleAt = rt + C.onlineSampleSec;
     const n = this.onlineNow();
@@ -48,7 +49,12 @@ NV.Village = class {
     if (this.onlineHist.length > keep) this.onlineHist.splice(0, this.onlineHist.length - keep);
   }
   avgOnline() { const h = this.onlineHist; return h && h.length ? h.reduce((a, b) => a + b, 0) / h.length : this.onlineNow(); }
-  costMul() { const C = NV.CONFIG; return Math.min(1, Math.max(C.buildCostMinMul, this.avgOnline() / C.buildCostRefN)); }
+  // 每次開台（網頁載入）的前 buildCostWarmupSec 秒不打折：大家還在陸續 !加入，人數不準
+  costMul() {
+    const C = NV.CONFIG;
+    if (this.bootRt === undefined || this.scene.rt - this.bootRt < C.buildCostWarmupSec || !(this.onlineHist && this.onlineHist.length)) return 1;
+    return Math.min(1, Math.max(C.buildCostMinMul, this.avgOnline() / C.buildCostRefN));
+  }
 
   costText(c) { return Object.keys(c).map((k) => NV.MATERIALS[k].icon + c[k]).join(' '); }
 
