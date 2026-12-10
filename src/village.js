@@ -41,7 +41,9 @@ NV.Village = class {
     const C = NV.CONFIG, rt = this.scene.rt;
     if (this.nextSampleAt !== undefined && rt < this.nextSampleAt) return;
     this.nextSampleAt = rt + C.onlineSampleSec;
-    (this.onlineHist = this.onlineHist || []).push(this.onlineNow());
+    const n = this.onlineNow();
+    if (!n) return;   // 沒人在線（例如剛開台還沒人 !加入）就不記，免得開局第一小時被 0 拉低變半價
+    (this.onlineHist = this.onlineHist || []).push(n);
     const keep = Math.max(1, Math.round(3600 / C.onlineSampleSec));
     if (this.onlineHist.length > keep) this.onlineHist.splice(0, this.onlineHist.length - keep);
   }
