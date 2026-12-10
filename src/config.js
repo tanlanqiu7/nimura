@@ -8,7 +8,7 @@ NV.CONFIG = {
 
   // 聊天室：填你的 Twitch 頻道名稱（網址 ?channel= 會優先）
   channel: '',
-  commandCooldownMs: 5000,     // 同一人所有指令共用冷卻（主播、mod 不受限）
+  commandCooldownMs: 5000,     // 同一人所有指令共用冷卻（主播不受限）
   cmdCooldowns: {             // 各自冷卻（秒），同一組共用
     '!抽,!g,!豪華,!gg': 15, '!洗,!rr': 15, '!捐,!d': 15,
     '!我,!me': 30, '!寶,!r': 30, '!天賦,!tl': 30, '!排行,!rank': 30,
