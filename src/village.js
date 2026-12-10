@@ -39,14 +39,22 @@ NV.Village = class {
   onlineNow() { const s = this.scene, C = NV.CONFIG; let n = 0; for (const sl of s.slimes.values()) if (s.rt - sl.lastChat <= C.bossActiveSec) n++; return n; }
   sampleOnline() {
     const C = NV.CONFIG, rt = this.scene.rt;
+    if (this.bootRt === undefined) this.bootRt = rt;
     if (this.nextSampleAt !== undefined && rt < this.nextSampleAt) return;
     this.nextSampleAt = rt + C.onlineSampleSec;
-    (this.onlineHist = this.onlineHist || []).push(this.onlineNow());
+    const n = this.onlineNow();
+    if (!n) return;   // 沒人在線（例如剛開台還沒人 !加入）就不記，免得開局第一小時被 0 拉低變半價
+    (this.onlineHist = this.onlineHist || []).push(n);
     const keep = Math.max(1, Math.round(3600 / C.onlineSampleSec));
     if (this.onlineHist.length > keep) this.onlineHist.splice(0, this.onlineHist.length - keep);
   }
   avgOnline() { const h = this.onlineHist; return h && h.length ? h.reduce((a, b) => a + b, 0) / h.length : this.onlineNow(); }
-  costMul() { const C = NV.CONFIG; return Math.min(1, Math.max(C.buildCostMinMul, this.avgOnline() / C.buildCostRefN)); }
+  // 每次開台（網頁載入）的前 buildCostWarmupSec 秒不打折：大家還在陸續 !加入，人數不準
+  costMul() {
+    const C = NV.CONFIG;
+    if (this.bootRt === undefined || this.scene.rt - this.bootRt < C.buildCostWarmupSec || !(this.onlineHist && this.onlineHist.length)) return 1;
+    return Math.min(1, Math.max(C.buildCostMinMul, this.avgOnline() / C.buildCostRefN));
+  }
 
   costText(c) { return Object.keys(c).map((k) => NV.MATERIALS[k].icon + c[k]).join(' '); }
 

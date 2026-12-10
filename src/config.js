@@ -164,6 +164,7 @@ NV.CONFIG = {
   buildCostMul: 1.0,   // 一局 25 小時版本預計 ×0.8，模擬後決定
   // 第八輪：建築花費（頭目素材以外）×（過去 1 小時平均在線人數 ÷ buildCostRefN），最低 buildCostMinMul、最高 1。在線＝1 小時內有講話（同頭目集合）
   buildCostRefN: 10, buildCostMinMul: 0.5, onlineSampleSec: 60,
+  buildCostWarmupSec: 1800,   // 每次開台前 30 分鐘原價，之後用已記到的平均（滿 1 小時後就是過去 1 小時平均）
   voteSec: 90,                              // 投票時間（實際秒）
   voteCooldownSec: 120,                     // 投票結束後多久才能開下一次
   voteRetrySec: 900,                        // 選「再存一下」後，素材沒變多的話多久再問
