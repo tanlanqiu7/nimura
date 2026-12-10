@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>泥村物語 主播後台</title>
+<style>
+body{margin:0;background:#1c140d;color:#f3e8d6;font:15px/1.45 "Microsoft JhengHei","PingFang TC",sans-serif}
+header{display:flex;gap:6px;align-items:center;padding:8px 12px;background:#3a2818;flex-wrap:wrap;position:sticky;top:0;z-index:5}
+header b{font-size:18px;margin-right:8px}
+button{font:inherit;font-size:14px;padding:3px 10px;border-radius:6px;border:1px solid #8a6a48;background:#5a4030;color:#f3e8d6;cursor:pointer}
+button:hover{background:#7a5840}button.on{background:#c89a50;color:#2a1d12}
+button.warn{border-color:#d07060}button.armed{background:#d04a3a}
+input,select{font:inherit;font-size:14px;padding:2px 6px;background:#f3e8d6;color:#2a1d12;border-radius:4px;border:0}
+input[type=number]{width:100px}
+main{padding:10px 12px}
+.split{display:flex;gap:12px;align-items:flex-start}
+.split>div{min-width:0}
+.tablewrap{flex:1;overflow-x:auto}
+#detail{flex:0 0 440px;position:sticky;top:56px;max-height:calc(100vh - 66px);overflow-y:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th{background:#4a3424;cursor:pointer;text-align:left;padding:4px 6px;white-space:nowrap;position:sticky;top:0}
+td{padding:3px 6px;border-bottom:1px solid #4a3828;white-space:nowrap}
+tr.row:hover{background:#4a3828;cursor:pointer}tr.sel{background:#6a4a2c}
+.ghost{color:#a8a8ff}.dim{color:#a89880}.bad{color:#ffb0a0}.ok{color:#9fe09f}
+.card{background:#3a2a1c;border-radius:8px;padding:10px;margin-bottom:10px}
+.card h3{margin:0 0 6px;font-size:16px;color:#ffe7a8}
+.grid{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;align-items:center}
+.chips span{display:inline-block;background:#5a4030;border-radius:10px;padding:1px 8px;margin:2px}
+.chips span i{cursor:pointer;color:#ffb0a0;font-style:normal;margin-left:4px}
+.line{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:4px 0}
+#msg{color:#9fe09f}
+#cover{padding:40px;text-align:center}
+@media (max-width:1100px){.split{flex-direction:column}#detail{position:static;flex:auto;width:100%;max-height:none}}
+</style>
+</head>
+<body>
+<header><b>🛠 泥村物語 主播後台</b>
+  <button data-tab="players">玩家</button><button data-tab="village">村莊</button><button data-tab="ops">主播操作</button><button data-tab="setup">連線設定</button>
+  <span style="flex:1"></span><span id="msg"></span><span id="conn" class="bad">未連上遊戲</span>
+</header>
+<main id="body"></main>
+<script src="src/admin-link.js"></script>
+<script src="src/admin-page.js"></script>
+</body>
+</html>
