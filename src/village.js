@@ -13,6 +13,7 @@ NV.Village = class {
     this.nextVoteAt = 0;      // 實際秒
     this.skipSnapshot = null; // 選「再存一下」時的素材量
     this.sprites = {};
+    this.statueGold = 0;      // 王之雕像累計捐款
   }
 
   def(key) { return NV.BUILDING_DEFS.find((d) => d.key === key); }
@@ -24,14 +25,28 @@ NV.Village = class {
     let c;
     if (lv === 1) c = { powder: 100 };
     else if (lv === 2) c = { powder: 150, wood: 100 };
-    else if (lv === 3) c = { powder: 200, wood: 150, chaos: 100 };
-    else c = { powder: 200, wood: 150, chaos: 100, [d.boss || 'batter']: 5 };
-    const mul = C.buildCostMul * (lv === 1 && d.discount1 ? d.discount1 : 1);
+    else if (lv === 3) c = { powder: 100, wood: 250, chaos: 250 };      // 12-09 第四輪：粉不夠、木碎過多
+    else c = { powder: 100, wood: 250, chaos: 250, [d.boss || 'batter']: 5 };
+    const mul = C.buildCostMul * (lv === 1 && d.discount1 ? d.discount1 : 1) * this.costMul();
     for (const k of Object.keys(c)) if (!['batter', 'shell', 'dice'].includes(k)) c[k] = Math.round(c[k] * mul);
     return c;
   }
 
   canAfford(c) { return Object.keys(c).every((k) => this.storage[k] >= c[k]); }
+
+  // 第八輪：建築花費照「過去 1 小時平均在線人數」打折（10 人以上不打折，最低 ×0.5；頭目素材不打折）。
+  // 在線＝1 小時內有講話（跟頭目集合同一個標準）。每 onlineSampleSec 記一次，取最近 1 小時的平均。
+  onlineNow() { const s = this.scene, C = NV.CONFIG; let n = 0; for (const sl of s.slimes.values()) if (s.rt - sl.lastChat <= C.bossActiveSec) n++; return n; }
+  sampleOnline() {
+    const C = NV.CONFIG, rt = this.scene.rt;
+    if (this.nextSampleAt !== undefined && rt < this.nextSampleAt) return;
+    this.nextSampleAt = rt + C.onlineSampleSec;
+    (this.onlineHist = this.onlineHist || []).push(this.onlineNow());
+    const keep = Math.max(1, Math.round(3600 / C.onlineSampleSec));
+    if (this.onlineHist.length > keep) this.onlineHist.splice(0, this.onlineHist.length - keep);
+  }
+  avgOnline() { const h = this.onlineHist; return h && h.length ? h.reduce((a, b) => a + b, 0) / h.length : this.onlineNow(); }
+  costMul() { const C = NV.CONFIG; return Math.min(1, Math.max(C.buildCostMinMul, this.avgOnline() / C.buildCostRefN)); }
 
   costText(c) { return Object.keys(c).map((k) => NV.MATERIALS[k].icon + c[k]).join(' '); }
 
@@ -49,20 +64,93 @@ NV.Village = class {
     return out;
   }
 
+  // 寶物陳列館：全村（目前在場的薯來姆）收集到的寶物種類 × 每種加成
+  museumBonus() {
+    const lv = this.level('museum');
+    if (!lv) return 0;
+    if (this.dirtyMuseum !== false || this.museumKinds === undefined) {
+      const kinds = new Set();
+      for (const sl of this.scene.slimes.values()) for (const id in sl.treasures || {}) kinds.add(id);
+      this.museumKinds = kinds.size;
+      this.dirtyMuseum = false;
+    }
+    return NV.BUILD_FX.museum.per[lv] * this.museumKinds;
+  }
+
+  // ---------- 王之雕像 ----------
+  // 全村捐金幣累積升階（共 5 階），門檻隨在場人數（至少算 5 人，10 人為基準）
+  statueNeed(stage) {
+    const C = NV.CONFIG, n = Math.max(5, this.scene.slimes.size);
+    return C.statueSteps[stage - 1] * n / 10;
+  }
+
+  statueStage() {
+    let st = 0;
+    while (st < NV.CONFIG.statueSteps.length && this.statueGold >= this.statueNeed(st + 1)) st++;
+    return st;
+  }
+
+  // 捐 gold 金幣：每捐 1 分鐘收入拿 0.5 分鐘經驗，也算進素材貢獻榜（1 分鐘收入＝1 點）
+  donate(sl, gold) {
+    const C = NV.CONFIG;
+    gold = Math.floor(Math.min(gold, sl.gold));
+    if (gold <= 0) return 0;
+    const before = this.statueStage();
+    sl.gold -= gold;
+    this.statueGold += gold;
+    const min = gold / C.incomePerMin(sl.level);
+    sl.gainExp(C.expPerMin(sl.level) * min * C.statueExpRate);
+    sl.matGiven += min * C.statuePoint;
+    const after = this.statueStage();
+    if (after > before) {
+      for (const x of this.scene.slimes.values()) x.recalcStats();
+      this.scene.banner2('👑 王之雕像升到第 ' + after + ' 階！全體全能力 +' + Math.round(after * C.statueAll * 100) + '%', 6);
+    }
+    this.drawStatue();
+    return gold;
+  }
+
+  drawStatue() {
+    const s = this.scene, U = NV.util, C = NV.CONFIG, p = NV.STATUE;
+    if (!s.add) return;
+    if (this.statueSpr) this.statueSpr.destroy();
+    const st = this.statueStage(), max = C.statueSteps.length;
+    const g = s.add.graphics();
+    g.fillStyle(0x000000, 0.2).fillEllipse(4, 34, 110, 26);
+    g.fillStyle(0x9a8a70, 1).fillRoundedRect(-48, 14, 96, 26, 6);                 // 台座
+    g.lineStyle(3, 0x2a1d12, 0.8).strokeRoundedRect(-48, 14, 96, 26, 6);
+    const shade = [0xb8b0a0, 0xc8b890, 0xd8c070, 0xe8c858, 0xf0cc40, 0xffd34a][st];
+    g.fillStyle(shade, 1).fillEllipse(0, -4, 64, 44);                              // 薯來姆身體
+    g.lineStyle(3, 0x2a1d12, 0.8).strokeEllipse(0, -4, 64, 44);
+    g.fillStyle(0xffd34a, 1).fillTriangle(-18, -22, -10, -40, -2, -22).fillTriangle(-6, -24, 2, -44, 10, -24).fillTriangle(6, -22, 14, -40, 22, -22);  // 王冠
+    const t = s.add.text(0, 27, '王之雕像 ' + st + '/' + max, U.textStyle(15, '#fff6e0', { stroke: '#2a1d12', strokeThickness: 3 })).setOrigin(0.5);
+    const parts = [g, t];
+    if (st < max) {
+      const a = st ? this.statueNeed(st) : 0, b = this.statueNeed(st + 1);
+      const r = Math.max(0, Math.min(1, (this.statueGold - a) / (b - a)));
+      const bar = s.add.graphics();
+      bar.fillStyle(0x2a1d12, 0.7).fillRect(-40, 44, 80, 7);
+      bar.fillStyle(0xffd34a, 1).fillRect(-39, 45, 78 * r, 5);
+      parts.push(bar);
+    }
+    this.statueSpr = s.add.container(p.x, p.y, parts).setDepth(-42);
+  }
+
   addMaterial(key, n, sl) {
     this.storage[key] = (this.storage[key] || 0) + n;
     if (sl) sl.matGiven += n;
   }
 
   // ---------- 建造 ----------
-  build(key) {
+  build(key, locked) {
     const d = this.def(key);
     const next = this.level(key) + 1;
     if (next > d.max) return false;
-    const c = this.cost(key, next);
+    const c = locked || this.cost(key, next);
     for (const k of Object.keys(c)) this.storage[k] -= c[k];
     this.levels[key] = next;
     this.applyEffects(key, true);
+    if (key === 'museum') { this.dirtyMuseum = true; for (const sl of this.scene.slimes.values()) sl.recalcStats(); }
     this.drawBuilding(key);
     this.scene.banner2(d.name + (next === 1 ? ' 蓋好了！' : ' 升到 ' + next + ' 級！'));
     return true;
@@ -80,6 +168,7 @@ NV.Village = class {
   // ---------- 投票 ----------
   update() {
     const C = NV.CONFIG, U = NV.util, rt = this.scene.rt;
+    this.sampleOnline();
     if (this.vote) {
       if (rt >= this.vote.endAt) this.closeVote();
       return;
@@ -108,7 +197,8 @@ NV.Village = class {
   optionName(o) {
     if (o.skip) return '再存一下';
     const d = this.def(o.key);
-    return d.name + (o.lv > 1 ? ' → ' + o.lv + ' 級' : '');
+    const name = o.key === 'food' && o.lv > 2 ? '餐廳' : d.name;
+    return name + (o.lv > 1 ? ' → ' + o.lv + ' 級' : '');
   }
 
   castVote(sl, n) {
@@ -138,7 +228,8 @@ NV.Village = class {
       this.scene.banner2('投票結果：再存一下素材');
       return;
     }
-    if (this.canAfford(this.cost(o.key, o.lv)) && this.level(o.key) + 1 === o.lv) this.build(o.key);
+    // 投票開始時已鎖價（o.cost），照鎖的價錢蓋
+    if (this.canAfford(o.cost) && this.level(o.key) + 1 === o.lv) this.build(o.key, o.cost);
   }
 
   // 主播／mod：!指定 建築名（素材夠就直接蓋，投票中也可以）
@@ -146,7 +237,7 @@ NV.Village = class {
     const d = NV.BUILDING_DEFS.find((x) => x.name === name || x.key === name || x.name.startsWith(name));
     if (!d) { this.scene.banner2('找不到建築：' + name); return; }
     const next = this.level(d.key) + 1;
-    if (next > d.max) { this.scene.banner2(d.name + ' 已經是最高級（第二階段）'); return; }
+    if (next > d.max) { this.scene.banner2(d.name + ' 已經是最高級'); return; }
     const c = this.cost(d.key, next);
     if (!this.canAfford(c)) { this.scene.banner2(d.name + ' 素材不夠：' + this.costText(c)); return; }
     if (this.vote) { this.vote = null; this.nextVoteAt = this.scene.rt + NV.CONFIG.voteCooldownSec; }
@@ -168,6 +259,7 @@ NV.Village = class {
   }
 
   drawAll() {
+    this.drawStatue();
     for (const d of NV.BUILDING_DEFS) if (this.level(d.key) > 0) this.drawBuilding(d.key);
     this.drawLots();
   }
@@ -196,7 +288,8 @@ NV.Village = class {
     g.fillStyle(d.color, 1).fillRoundedRect(-p.w / 2, -p.h / 2, p.w, p.h, 14);
     g.lineStyle(4, 0x2a1d12, 0.8).strokeRoundedRect(-p.w / 2, -p.h / 2, p.w, p.h, 14);
     const lv = this.level(key);
-    const name = s.add.text(0, d.max > 1 ? -8 : 0, d.name, U.textStyle(22, '#3a2818', { stroke: '#fff6e0', strokeThickness: 4 })).setOrigin(0.5);
+    const shown = key === 'food' && lv >= 2 ? '餐廳' : d.name;   // 小吃攤 2 級起變餐廳
+    const name = s.add.text(0, d.max > 1 ? -8 : 0, shown, U.textStyle(22, '#3a2818', { stroke: '#fff6e0', strokeThickness: 4 })).setOrigin(0.5);
     const parts = [g, name];
     if (d.max > 1) parts.push(s.add.text(0, 20, 'Lv' + lv, U.textStyle(16, '#3a2818', { stroke: '#fff6e0', strokeThickness: 3 })).setOrigin(0.5));
     this.sprites[key] = s.add.container(p.x, p.y, parts).setDepth(-42);
@@ -205,7 +298,7 @@ NV.Village = class {
 
   // ---------- 存檔 ----------
   serialize() {
-    return { storage: this.storage, levels: this.levels, lots: this.lots };
+    return { storage: this.storage, levels: this.levels, lots: this.lots, statueGold: this.statueGold };
   }
 
   load(d) {
@@ -213,6 +306,7 @@ NV.Village = class {
     Object.assign(this.storage, d.storage || {});
     Object.assign(this.levels, d.levels || {});
     this.lots = d.lots || {};
+    this.statueGold = d.statueGold || 0;
     for (const s of Object.values(this.sprites)) s.destroy();
     this.sprites = {};
     this.drawAll();

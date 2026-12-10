@@ -25,19 +25,19 @@ const path = require('path');
       s.floatText = () => {}; s.log = () => {}; s.banner2 = () => {};
       s.tweens.add = () => ({ remove() {}, isPlaying() { return false; }, pause() {}, resume() {} });
       s.village.levels.smithy = 4; s.village.levels.watchtower = 2; s.village.applyEffects('watchtower');
-      s.village.update = () => {};
+      s.village.update = () => {}; s.events.update = () => {};   // 不出隨機事件，只比職業
       const oldE = NV.CONFIG.expToNext; NV.CONFIG.expToNext = () => 1e12;
       let D = 0; const o = NV.Slime.prototype.setState;
       NV.Slime.prototype.setState = function (st) { if (st === 'ghost') D++; return o.call(this, st); };
       s.addBots(N);
       for (const x of s.slimes.values()) {
-        x.job = job; x.setLevel(L); x.zone = zone;
+        x.job = job; x.talents = []; x.setLevel(L); x.zone = zone;   // 拿掉天賦，只比職業
         const t = s.maxEquipTier(x); for (const k of NV.EQUIP_SLOTS) x.equip[k] = t;
         x.recalcStats(); x.hp = x.stats.maxHp; x.updateLabel();
       }
       s.refreshStats();
       let t = 0; const T = MIN * 60 * 1000;
-      while (t < T) { s.update(t, 100); t += 100; }
+      while (t < T) { s.update(t, 100); t += 100; if (t % 300000 === 0) for (const x of s.slimes.values()) { x.lastChat = s.rt; x.talk(); } }
       const list = [...s.slimes.values()];
       const exp = list.reduce((a, x) => a + x.exp, 0) / N, gold = list.reduce((a, x) => a + x.gold, 0) / N;
       const kills = list.reduce((a, x) => a + x.kills, 0) / N;

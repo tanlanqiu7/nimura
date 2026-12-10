@@ -40,47 +40,49 @@ NV.ZONES = [
     bands: [
       { dist: [60, 330],  lv: [15, 21], monster: { name: '蔓德拉草', color: 0x9bc46a, hpMul: 1.0, atkMul: 1.0 } },
       { dist: [330, 600], lv: [21, 27], monster: { name: '豬排獸', color: 0xd99a6a, hpMul: 1.1, atkMul: 1.0 } },
-      { dist: [600, 860], lv: [27, 32], monster: { name: '綠蝸牛', color: 0x6fbf73, hpMul: 1.3, atkMul: 0.85 } },
+      { dist: [600, 860], lv: [27, 32], monster: { name: '綠蝸牛', color: 0x6fbf73, hpMul: 1.17, atkMul: 0.85 } },
     ],
   },
   {
     id: 3, name: '渾沌祭壇', unlocked: false, unlockText: '瞭望塔 2 級開放', material: 'chaos',
     rect: { x: 1290, y: 40, w: 610, h: 660 },
-    hunt: { x: 1330, y: 290, w: 520, h: 360 },   // 上方留給右上資訊欄
+    hunt: { x: 1330, y: 110, w: 520, h: 520 },
     gate: { x: 1270, y: 380 },
     arena: { x: 1600, y: 470 },
     color: 0x8a76a8, accent: 0x5a4a78,
     bands: [
-      { x: [1330, 1500], lv: [30, 37], monster: { name: '幽影狐狸', color: 0x6a5a9a, hpMul: 0.9, atkMul: 1.25 } },
-      { x: [1500, 1670], lv: [37, 44], monster: { name: '雪犬師', color: 0xe6f0f8, hpMul: 1.0, atkMul: 1.1 } },
-      { x: [1670, 1850], lv: [44, 50], monster: { name: '神聖鼠人', color: 0xd9d0f0, hpMul: 1.0, atkMul: 1.1 } },
+      { x: [1330, 1500], lv: [30, 37], monster: { name: '幽影狐狸', color: 0x6a5a9a, hpMul: 1.035, atkMul: 1.25 } },
+      { x: [1500, 1670], lv: [37, 44], monster: { name: '雪犬師', color: 0xe6f0f8, hpMul: 1.15, atkMul: 1.1 } },
+      { x: [1670, 1850], lv: [44, 50], monster: { name: '神聖鼠人', color: 0xd9d0f0, hpMul: 1.15, atkMul: 1.1 } },
     ],
   },
 ];
 
-// 村莊建築。start＝開局等級（0＝要投票蓋）；max＝第二階段可升到幾級；
-// vote＝第二階段會不會進投票池（效果屬第三階段的先不進，免得浪費素材）；boss＝4 級要的頭目素材
+// 村莊建築。start＝開局等級（0＝要投票蓋）；max＝最高幾級；vote＝會不會進投票池；boss＝4 級要的頭目素材
+// 各級效果在 data3.js 的 NV.BUILD_FX
 NV.BUILDING_DEFS = [
-  { key: 'temple',     name: '神殿',     start: 1, max: 1, vote: false, color: 0xf2ead8, x: 960,  y: 110, w: 190, h: 90 },
+  { key: 'temple',     name: '神殿',     start: 1, max: 4, vote: true,  color: 0xf2ead8, x: 960,  y: 110, w: 190, h: 90, boss: 'dice' },
   { key: 'inn',        name: '旅店',     start: 1, max: 4, vote: true,  color: 0xd9a66b, x: 790,  y: 225, boss: 'batter' },
-  { key: 'food',       name: '小吃攤',   start: 1, max: 1, vote: false, color: 0xe7b85c, x: 1130, y: 225 },
-  { key: 'potion',     name: '藥水鋪',   start: 1, max: 1, vote: false, color: 0x9bc7d8, x: 790,  y: 340 },
+  { key: 'food',       name: '小吃攤',   start: 1, max: 4, vote: true,  color: 0xe7b85c, x: 1130, y: 225, boss: 'batter' },
+  { key: 'potion',     name: '藥水鋪',   start: 1, max: 4, vote: true,  color: 0x9bc7d8, x: 790,  y: 340, boss: 'shell' },
   { key: 'smithy',     name: '鍛造屋',   start: 1, max: 4, vote: true,  color: 0xa7a7a7, x: 1130, y: 340, boss: 'shell' },
   { key: 'training',   name: '訓練場',   start: 1, max: 4, vote: true,  color: 0xc9b48a, x: 960,  y: 570, w: 190, boss: 'batter' },
   { key: 'watchtower', name: '瞭望塔',   start: 0, max: 2, vote: true,  color: 0xb7c9a8, discount1: 0.7 },
   { key: 'altar',      name: '召喚祭壇', start: 0, max: 4, vote: true,  color: 0xc98a8a, boss: 'dice' },
   { key: 'guild',      name: '公會',     start: 0, max: 1, vote: true,  color: 0x8fa8d0 },
-  { key: 'fortune',    name: '占卜屋',   start: 0, max: 1, vote: false, color: 0xb59ad0 },
-  { key: 'onsen',      name: '泥巴溫泉', start: 0, max: 1, vote: false, color: 0x9a7a5a },
-  { key: 'museum',     name: '寶物陳列館', start: 0, max: 1, vote: false, color: 0xe0c070 },
-  { key: 'gacha',      name: '扭蛋屋',   start: 0, max: 1, vote: false, color: 0xf0a0c0 },
+  { key: 'fortune',    name: '占卜屋',   start: 0, max: 4, vote: true,  color: 0xb59ad0, boss: 'dice' },
+  { key: 'onsen',      name: '泥巴溫泉', start: 0, max: 4, vote: true,  color: 0x9a7a5a, boss: 'shell' },
+  { key: 'museum',     name: '寶物陳列館', start: 0, max: 4, vote: true,  color: 0xe0c070, boss: 'dice' },
+  { key: 'gacha',      name: '扭蛋屋',   start: 0, max: 4, vote: true,  color: 0xf0a0c0, boss: 'batter' },
 ];
 
 // 投票建築的空地（依蓋好的順序填入）
 NV.EMPTY_LOTS = [
-  { x: 960, y: 225 }, { x: 960, y: 340 }, { x: 790, y: 455 }, { x: 960, y: 455 },
+  { x: 960, y: 225 }, { x: 790, y: 110 }, { x: 790, y: 455 }, { x: 960, y: 455 },
   { x: 1130, y: 455 }, { x: 790, y: 570 }, { x: 1130, y: 570 },
 ];
+// 王之雕像：開局就在村子中央（捐金幣升階，見 village.js）
+NV.STATUE = { x: 960, y: 335 };
 
 // 武器：只有武器分職業。atk＝攻擊倍率，spd＝攻擊間隔倍率（越小越快）
 NV.WEAPONS = {
@@ -98,11 +100,11 @@ NV.JOBS = {
   archer:   { name: '弓箭手', icon: '🏹', tier: 1, weapon: 'bow',    hp: 0.9,  atk: 1.0,  def: 0.9, next: ['ranger', 'hunter'] },
   scholar:  { name: '學者',   icon: '📖', tier: 1, weapon: 'staff',  hp: 0.85, atk: 1.0,  def: 0.85, next: ['wizard', 'priest'] },
   rogue:    { name: '盜賊',   icon: '🗡', tier: 1, weapon: 'dagger', hp: 0.95, atk: 1.0,  def: 0.9, dodge: 0.08, front: true, next: ['assassin', 'ninja'] },
-  knight:   { name: '騎士',   icon: '🛡', tier: 2, base: 'guard',   weapon: 'sword',  hp: 1.45, atk: 1.15,  def: 1.6, front: true },
+  knight:   { name: '騎士',   icon: '🛡', tier: 2, base: 'guard',   weapon: 'sword',  hp: 1.45, atk: 1.05,  def: 1.6, front: true },
   warrior:  { name: '戰士',   icon: '⚔', tier: 2, base: 'guard',   weapon: 'sword',  hp: 1.3,  atk: 1.0, def: 1.3, front: true },
-  ranger:   { name: '遊俠',   icon: '🏹', tier: 2, base: 'archer',  weapon: 'bow',    hp: 0.9,  atk: 1.0,  def: 0.9 },
-  hunter:   { name: '獵手',   icon: '🎯', tier: 2, base: 'archer',  weapon: 'bow',    hp: 0.9,  atk: 1.0,  def: 0.9 },
-  wizard:   { name: '巫師',   icon: '🔮', tier: 2, base: 'scholar', weapon: 'staff',  hp: 0.85, atk: 0.95, def: 0.85 },
+  ranger:   { name: '遊俠',   icon: '🏹', tier: 2, base: 'archer',  weapon: 'bow',    hp: 0.972, atk: 1.0, def: 0.972 },   // HP、防禦 +8%（12-09）
+  hunter:   { name: '獵手',   icon: '🎯', tier: 2, base: 'archer',  weapon: 'bow',    hp: 0.972, atk: 1.0, def: 0.972 },
+  wizard:   { name: '巫師',   icon: '🔮', tier: 2, base: 'scholar', weapon: 'staff',  hp: 0.918, atk: 0.95, def: 0.918 },
   priest:   { name: '牧師',   icon: '✨', tier: 2, base: 'scholar', weapon: 'staff',  hp: 0.95, atk: 0.9, def: 0.95 },
   assassin: { name: '刺客',   icon: '🗡', tier: 2, base: 'rogue',   weapon: 'dagger', hp: 0.95, atk: 1.0,  def: 0.9, dodge: 0.08, front: true },
   ninja:    { name: '忍者',   icon: '🌀', tier: 2, base: 'rogue',   weapon: 'dagger', hp: 0.95, atk: 1.0,  def: 0.9, dodge: 0.08, front: true },
@@ -135,9 +137,9 @@ NV.SKILLS = {
 
 // 頭目（hpMul：後面的頭目大家裝備較好，血量再乘上去，模擬約 3～5 分鐘打完）
 NV.BOSSES = [
-  { zone: 1, name: '炸蝦仙王－艾比可', short: '艾比可', lv: 20, hpMul: 1.0, color: 0xf0a040, material: 'batter' },
+  { zone: 1, name: '炸蝦仙王－艾比可', short: '艾比可', lv: 20, hpMul: 0.9, color: 0xf0a040, material: 'batter' },
   { zone: 2, name: '蝸牛魔王－千松雷', short: '千松雷', lv: 36, hpMul: 1.8, color: 0x5aa060, material: 'shell' },
-  { zone: 3, name: '冥言聖王－皮卡卡', short: '皮卡卡', lv: 50, hpMul: 1.5, color: 0xe8e060, material: 'dice' },
+  { zone: 3, name: '冥言聖王－皮卡卡', short: '皮卡卡', lv: 50, hpMul: 0.95, color: 0xe8e060, material: 'dice' },
 ];
 
 // 指令小抄（畫面上只列中文）
@@ -146,11 +148,19 @@ NV.CHEATSHEET = [
   '!打 1/2/3　換狩獵區',
   '!轉 1~4　1守衛 2弓 3學者 4盜賊',
   '!買　自動買裝備',
+  '!吃 名稱　餐廳特餐（幸運吉拿棒、超級巧克力）',
+  '!喝 名稱　藥水鋪特調（紅蘿蔔汁、詛咒優酪乳）',
   '!練　去訓練場掛機',
   '!跟 名字　跟著某人打',
   '!BOSS 區號　3 人召喚頭目',
   '!蓋 1/2　建築投票',
   '!我　狀態　!排行　排行榜',
+  '!寶 編號　戴寶物（只打 !寶 看收藏）',
+  '!天賦　看自己的天賦',
+  '!洗　占卜屋洗天賦',
+  '!抽　扭蛋（!抽 10 豪華10連）',
+  '!捐　捐金幣給王之雕像（全體變強）',
+  '常在聊天室講話，薯來姆心情好打得更猛',
 ];
 
 NV.SLIME_COLORS = [

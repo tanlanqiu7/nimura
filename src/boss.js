@@ -121,17 +121,19 @@ NV.BossFight = class extends NV.Battle {
     const C = NV.CONFIG, def = b.def, z = NV.ZONES[def.zone - 1];
     super(scene, z, null, z.arena.x, z.arena.y, def.lv);
     this.isBoss = true;
+    this.fierce = true;
     this.mgr = mgr;
     this.info = b;
     this.def = def;
     this.endAt = scene.rt + C.bossTimeLimitSec;
     this.t = { a: 0, b: 0, c: 0, d: 0 };       // 招式計時（遊戲秒）
     const n = Math.max(3, b.participants.size);
-    const base = NV.monsterStats(def.lv, { hpMul: 1, atkMul: 1 });
+    this.tier = C.bossTier(b.participants.size);   // 第七輪：人數分檔
+    const base = NV.monsterStats(def.lv, { hpMul: 1, atkMul: 1 }, true);
     this.boss = this.addMonster({
       kind: { name: def.name, color: def.color }, lv: def.lv, label: def.name, isBoss: true, r: 44,
       x: z.arena.x + 60, y: z.arena.y,
-      stats: { maxHp: Math.round(base.maxHp * C.bossHpPerPlayer * n * (def.hpMul || 1)), atk: base.atk * C.bossAtkMul, atkInterval: 2.0, def: base.def },
+      stats: { maxHp: Math.round(base.maxHp * C.bossHpPerPlayer * n * (def.hpMul || 1) * this.tier.mul), atk: base.atk * C.bossAtkMul, atkInterval: 2.0, def: base.def },
     });
     this.boss.noReward = true;
     this.fruitUsed = false;
@@ -157,12 +159,12 @@ NV.BossFight = class extends NV.Battle {
 
   // 頭目優先打最前排：嘲諷 > 前排職業 > 其他
   frontline() {
-    const rank = (x) => (x.has('taunt') ? 0 : x.jobDef.front ? 1 : 2);
+    const rank = (x) => (x.hasT('coward') ? 3 : x.has('taunt') ? 0 : x.jobDef.front ? 1 : 2);
     return this.members.filter((x) => !x.path.length).sort((a, b) => rank(a) - rank(b));
   }
 
   modifyMonsterDamage(m, dmg) {
-    if (m === this.boss && this.shellUntil > this.scene.gt) return dmg * 0.2;
+    if (m === this.boss && this.shellUntil > this.scene.gt) return dmg * NV.CONFIG.shellDmg;
     return dmg;
   }
 
@@ -171,10 +173,13 @@ NV.BossFight = class extends NV.Battle {
   }
 
   updateExtra(dt) {
-    const U = NV.util, s = this.scene, now = s.gt, m = this.boss;
+    const U = NV.util, C = NV.CONFIG, s = this.scene, now = s.gt, m = this.boss;
     if (!m || m.hp <= 0) return;
     const front = this.frontline();
     if (!front.length) return;
+    // 鼓舞者（不疊加）、王之披風：全場攻擊加成
+    this.inspire = front.some((x) => x.hasT('inspire'));
+    this.cape = front.some((x) => x.wears(4));
     for (const k in this.t) this.t[k] += dt;
 
     // 普攻：打最前排
@@ -210,11 +215,11 @@ NV.BossFight = class extends NV.Battle {
         }
         break;
       case 2: // 千松雷
-        if (this.shellUntil > now) m.hp = Math.min(m.maxHp, m.hp + m.maxHp * 0.01 * dt);
-        if (!this.enraged && this.t.a >= 30) { this.t.a = 0; this.shellUntil = now + 8; this.shout('膽小雷（縮殼）'); }
-        if (this.t.b >= 20) {
+        if (this.shellUntil > now) m.hp = Math.min(m.maxHp, m.hp + m.maxHp * C.shellHeal * dt);
+        if (!this.enraged && this.t.a >= C.shellEvery) { this.t.a = 0; this.shellUntil = now + C.shellSec; this.shout('膽小雷（縮殼）'); }
+        if (this.t.b >= C.roarEvery) {
           this.t.b = 0; this.shout('蝸雷亂吼！');
-          all().forEach((x) => { this.hurt(x, m.atk * 0.6, m); x.buffs.stun = { until: now + 2 }; });
+          all().forEach((x) => { if (C.roarMul) this.hurt(x, m.atk * C.roarMul, m); if (C.roarStun) x.buffs.stun = { until: now + C.roarStun }; });
         }
         if (!this.enraged && m.hp / m.maxHp < 0.25) { this.enraged = true; this.shellUntil = 0; this.shout('狂暴小雷！！'); }
         if (this.enraged) {
@@ -230,7 +235,9 @@ NV.BossFight = class extends NV.Battle {
       case 3: // 皮卡卡
         if (this.t.a >= 12) {
           this.t.a = 0; this.shout('雷霆審判！');
-          U.shuffle(all()).slice(0, 3).forEach((x) => this.hurt(x, m.atk * 2, m));
+          const C = NV.CONFIG, list = all();
+          const n = C.pikaThunderN || Math.max(C.pikaThunderMin, Math.round(list.length * C.pikaThunderFrac));   // 第六輪：劈參戰人數 1/3（最少 2）
+          U.shuffle(list).slice(0, n).forEach((x) => this.hurt(x, m.atk * C.pikaThunderMul, m));
         }
         if (this.t.b >= 30) { this.t.b = 0; this.rollDice(); }
         if (!this.fruitUsed && m.hp / m.maxHp <= 0.2) {
@@ -244,7 +251,7 @@ NV.BossFight = class extends NV.Battle {
     const U = NV.util, s = this.scene, now = s.gt, m = this.boss;
     const n = U.randInt(1, 6);
     const all = this.members;
-    const text = ['', '全體攻擊 +30%', '全體回 30% 血', '頭目暈 5 秒', '全體受傷 +30%', '清掉我方 buff', '召喚 2 隻神聖鼠人'][n];
+    const text = ['', '全體攻擊 +30%', '全體回 30% 血', '頭目暈 5 秒', '全體受傷 +50%', '清掉我方 buff', '召喚 2 隻神聖鼠人'][n];
     this.shout('🎲 ' + n + '：' + text);
     if (n === 1) all.forEach((x) => { x.buffs.diceAtk = { until: now + 15 }; });
     if (n === 2) all.forEach((x) => x.heal(x.stats.maxHp * 0.3));
@@ -276,17 +283,28 @@ NV.BossFight = class extends NV.Battle {
     const top = (k) => fighters.slice().sort((a, b) => this.st(b)[k] - this.st(a)[k]).filter((x) => this.st(x)[k] > 0).slice(0, 3);
     const boards = { dmg: top('dmg'), tank: top('tank'), heal: top('heal') };
     const mvp = fighters.slice().sort((a, b) => this.contribOf(b) - this.contribOf(a))[0];
-    const result = { won, def, boards, mvp, stat: this.stat, n: fighters.length };
+    const result = { won, def, boards, mvp, stat: this.stat, n: fighters.length, hpLeft: Math.max(0, this.boss.hp / this.boss.maxHp), tier: this.tier };
     if (won) {
-      const altar = s.village.level('altar');
-      const gold = C.incomePerMin(def.lv) * C.bossGoldMinutes * (1 + C.altarGoldPerLevel * Math.max(0, altar - 1));
-      const exp = C.expPerMin(def.lv) * C.bossExpMinutes;
+      const altar = s.village.level('altar'), AF = NV.BUILD_FX.altar;
+      const bonus = 1 + AF.bonus[altar];
+      const gold = C.incomePerMin(def.lv) * C.bossGoldMinutes * bonus;
+      const exp = C.expPerMin(def.lv) * C.bossExpMinutes * bonus;
       const topSet = new Set([...boards.dmg, ...boards.tank, ...boards.heal]);
+      const extraMat = altar >= AF.extraMat ? 1 : 0;
+      const loot = NV.TREASURES.filter((t) => t.bossZone === def.zone);
+      result.loot = [];
       for (const sl of fighters) {
         const isTop = topSet.has(sl);
         sl.gold += Math.round(gold * (isTop ? 1 + C.bossTopBonus : 1));
-        sl.gainExp(exp * sl.stats.expMul);
-        s.village.addMaterial(def.material, isTop ? 2 : 1, sl);
+        sl.gainExp(exp * sl.expMulNow());
+        s.village.addMaterial(def.material, (isTop ? 2 : 1) + extraMat, sl);
+        // 頭目寶物：三榜前 3 名 25%、MVP 50%（召喚祭壇再加）
+        const p = (sl === mvp ? C.bossTreasureMvp : isTop ? C.bossTreasureTop : 0);
+        if (p && Math.random() < (p + AF.treasure[altar]) * sl.dropMulNow()) {
+          const t = NV.util.pick(loot);
+          sl.giveTreasure(t.id, def.short);
+          result.loot.push(sl.name.slice(0, 9) + ' ' + t.name);
+        }
       }
       result.gold = Math.round(gold);
       s.banner2('🎉 打倒了 ' + def.name + '！', 6);
