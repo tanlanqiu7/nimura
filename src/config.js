@@ -8,7 +8,11 @@ NV.CONFIG = {
 
   // 聊天室：填你的 Twitch 頻道名稱（網址 ?channel= 會優先）
   channel: '',
-  commandCooldownMs: 3000,     // 同一人指令冷卻（企劃 30 秒，原型先短一點方便測）
+  commandCooldownMs: 5000,     // 同一人所有指令共用冷卻（主播、mod 不受限）
+  cmdCooldowns: {             // 各自冷卻（秒），同一組共用
+    '!抽,!g,!豪華,!gg': 15, '!洗,!rr': 15, '!捐,!d': 15,
+    '!我,!me': 30, '!寶,!r': 30, '!天賦,!tl': 30, '!排行,!rank': 30,
+  },
   maxSlimes: 150,
 
   // 畫面 UI
@@ -82,6 +86,7 @@ NV.CONFIG = {
   statueAll: 0.02,
   statueExpRate: 0.2,              // 捐 10 分鐘收入拿 2 分鐘經驗（12-09 第四輪：取消自動捐後只有常 !捐 的人拿，0.5 會把其他人甩開 15 級以上）
   statuePoint: 1,                  // 每捐 1 分鐘收入算 1 點素材貢獻
+  statueDonateMinMin: 1,          // !捐 最少要捐 1 分鐘收入（防洗版）
   statueCmdMin: 10,                // !捐 一次捐 10 分鐘收入
   moodExpBonus: 0.20,          // 心情 70 以上經驗 +20%（攻擊 +10%）
   onsenMood: 50,
