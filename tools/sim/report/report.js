@@ -65,7 +65,7 @@ function summarizeParty(v, runs) {
     md += '| ' + c + ' | ' + Math.round(m('expH')) + ' | ' + S.r2(m('deathsH')) + ' | ' + Math.round(m('kitesH')) + ' | ' + S.r2(m('killsMin')) + ' | ' + cells.join('、') + ' |\n';
   }
   for (const j in shareAll) metrics['share.' + j] = S.mean(shareAll[j]);
-  return { metrics, sections: [{ title: '組隊結果（等級 ' + ((v.party || {}).level || 45) + '、' + ((v.party || {}).minutes || 30) + ' 分鐘）', md }] };
+  return { metrics, ctx: { NV }, sections: [{ title: '組隊結果（等級 ' + ((v.party || {}).level || 45) + '、' + ((v.party || {}).minutes || 30) + ' 分鐘）', md }] };
 }
 function summarize(v, runs) {
   const t = v.type || 'season';
