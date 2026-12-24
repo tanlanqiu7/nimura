@@ -222,16 +222,6 @@ function drum(g, y, rx, h, topC, sideC, edge) {
   fillPts(g, side, sideC); crayon(g, side, 3, edge);
   const top = arc(0, y - h, rx, ry, 0, Math.PI * 2); fillPts(g, top, topC); crayon(g, top.slice(0, -1), 3, edge);
 }
-// 紅毯從台面垂到前面，下緣一圈白毛邊（跟披風同一套）
-function carpet(g, y, h, rx, w) {
-  const ry = rx * 0.2, front = (x) => y - h + ry * Math.sqrt(1 - (x / rx) ** 2);
-  const xs = Array.from({ length: 13 }, (_, i) => -w + w * 2 * i / 12);
-  const p = [[-w * 0.92, y - h - ry * 0.35], [w * 0.92, y - h - ry * 0.35]].concat(xs.slice().reverse().map((x) => [x, front(x) + h - 2.5]));
-  fillPts(g, p, '#b00a04'); crayon(g, p, 2.2, '#1c1410');
-  const hem = xs.map((x) => [x, front(x) + h - 3]);
-  g.beginPath(); hem.forEach((q, i) => (i ? g.lineTo(...q) : g.moveTo(...q))); g.lineWidth = 5; g.lineCap = 'round'; g.strokeStyle = '#f1eeea'; g.stroke();
-  crayon(g, hem, 6, '#fbfaf8', false);
-}
 const STATUE = [0, 1, 2, 3, 4, 5].map((st) => (g) => {
   const [top, side, edge] = [
     ['#cbc5bb', '#aba49a', '#77706a'], ['#d3cdc0', '#b3ab9c', '#857857'], ['#ddd5c3', '#bdb29c', '#947a3c'],
@@ -243,8 +233,7 @@ const STATUE = [0, 1, 2, 3, 4, 5].map((st) => (g) => {
   if (st >= 3) { drum(g, y, 60, 7, top, side, edge); y -= 9; }
   const h = st >= 3 ? 12 : 13;
   drum(g, y, R, h, top, side, edge);
-  if (st === 1 || st >= 4) crayon(g, arc(0, y - h * 0.45, R, R * 0.2, 0.1, Math.PI - 0.1), 2.4, st >= 5 ? '#fff6cf' : '#e0a21c', false);
-  if (st >= 2) carpet(g, y, h, R, 25);
+  if (st >= 1) crayon(g, arc(0, y - h * 0.45, R, R * 0.2, 0.1, Math.PI - 0.1), 2.4, st >= 5 ? '#fff6cf' : '#e0a21c', false);
   const foot = y - h + 3;
   const k = 0.205, img = kingImage(KING_BODY[st]);   // 原圖身體中心 x≈286、腳底 y≈362
   g.imageSmoothingQuality = 'high'; g.drawImage(img, -286 * k, foot - 358 * k, KING.width * k, KING.height * k);
