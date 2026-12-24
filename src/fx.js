@@ -356,14 +356,14 @@ NV.fx = {
   monster(m) {
     if (!this.on || !m.sprite.active) return;
     if (m.marks && m.fxMarks !== m.marks) {
-      if (!m.fxMark) { m.fxMark = this.clip('mark', 'orange', 0, -m.r - 40, { still: true }); m.sprite.add(m.fxMark); }
+      if (!m.fxMark) { m.fxMark = this.clip('mark', 'orange', 0, -(m.art ? m.art.top : m.r) - 40, { still: true }); m.sprite.add(m.fxMark); }
       m.fxMarks = m.marks;
       const k = (m.isBoss ? 1.4 : 1) / this.S;
       m.fxMark.setFrame(Math.min(3, m.marks) - 1).setScale(k * 2.4);
       this.scene.tweens.add({ targets: m.fxMark, scale: k, duration: 220, ease: 'Back.easeOut' });
     }
     const ice = (m.iceUntil || 0) > this.scene.gt;
-    if (ice && !m.fxIce && this.scene.time.now >= (m.fxIceAt || 0)) { m.fxIce = this.clip('iceblock', 'ice', 0, 0, { scale: m.r / 17 }); m.sprite.add(m.fxIce); }
+    if (ice && !m.fxIce && this.scene.time.now >= (m.fxIceAt || 0)) { m.fxIce = this.clip('iceblock', 'ice', 0, m.art ? -12 * m.r / 17 : 0, { scale: m.r / 17 }); m.sprite.add(m.fxIce); }
     if (!ice && m.fxIce) { m.fxIce.destroy(); m.fxIce = null; this.clip('pop', 'ice', m.x, m.y); }
   },
 };
