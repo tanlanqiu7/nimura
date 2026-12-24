@@ -320,6 +320,27 @@ NV.Slime = class {
         this.body.setAlpha(this.ghostAlpha);
         break;
     }
+    if (['toZone', 'toVillage', 'toTraining', 'bossGather', 'toEvent'].includes(st)) this.path = this.viaStreets(this.path);
+  }
+
+  // 村裡的路段改沿著街道走（幽靈用飄的，不繞）
+  viaStreets(path) {
+    const S = NV.STREETS, v = NV.VILLAGE, out = [];
+    const inside = (p) => p.x >= v.x - 5 && p.x <= v.x + v.w + 5 && p.y >= v.y && p.y <= v.y + v.h + 35;
+    let a = this;
+    for (const b of path) {
+      if (inside(a) && inside(b)) {
+        const ya = Math.min(a.y, S.south), yb = Math.min(b.y, S.south);
+        if (Math.abs(ya - yb) > 45) {
+          const cost = (x) => Math.abs(a.x - x) + Math.abs(b.x - x);
+          const x = S.x.reduce((m, q) => (cost(q) < cost(m) ? q : m)) + (a.x - Math.floor(a.x) - 0.5) * 24;   // 稍微錯開，不要排成一條線
+          out.push({ x, y: ya }, { x, y: yb });
+        }
+      }
+      out.push(b);
+      a = b;
+    }
+    return out;
   }
 
   // 在狩獵區時，先走回自己所在區域的村口
@@ -451,7 +472,7 @@ NV.Slime = class {
     }
 
     this.updateNeeds(realDt);
-    this.body.setPosition(this.x, this.y).setDepth(this.y);
+    this.body.setPosition(this.x, this.y).setDepth(this.state === 'ghostFloat' ? 2000 : this.y);
     if (this.art) this.art.update(!this.alive ? 'ghost' : (moving && this.path.length ? 'move' : 'idle'), realDt);
     this.updateClone();
     if (NV.fx) NV.fx.aura(this);
