@@ -337,22 +337,23 @@ NV.fxPaint = (() => {
       g.fillStyle = '#ffffff99'; poly(g, [[-22, -20], [-13, -21], [-21, 8], [-25, -2]]); g.fill();
     } },
 
-    // 聖盾：淡金色的盾形光暈，籠罩整個身體（循環，慢慢呼吸）。只有光、不描深邊，才不會蓋住人
-    barrier: { w: 150, h: 160, ox: 75, oy: 76, n: 16, fps: 12, loop: true, draw(g, u, f, pal) {
-      const b = 0.5 + 0.5 * Math.sin(u * TAU);
-      const sh = (q) => { g.beginPath(); g.moveTo(0, -56 * q); g.quadraticCurveTo(24 * q, -43 * q, 48 * q, -45 * q); g.quadraticCurveTo(54 * q, 22 * q, 0, 60 * q); g.quadraticCurveTo(-54 * q, 22 * q, -48 * q, -45 * q); g.quadraticCurveTo(-24 * q, -43 * q, 0, -56 * q); g.closePath(); };
-      halo(g, 0, 0, 74, pal.main, 0.3 + 0.12 * b);
-      const gr = g.createRadialGradient(0, -2, 14, 0, -2, 62);
-      gr.addColorStop(0, pal.light + '14'); gr.addColorStop(0.55, pal.light + '50'); gr.addColorStop(1, pal.core + 'b8');
-      sh(1); g.fillStyle = gr; g.fill();
-      g.save(); sh(1); g.clip();                             // 內緣往裡暈開，再一道斜斜的反光慢慢掃過
-      g.lineJoin = 'round'; for (const [w, a] of [[26, 0.1], [17, 0.14], [9, 0.22]]) { g.globalAlpha = a + 0.05 * b; g.lineWidth = w; g.strokeStyle = pal.light; sh(1); g.stroke(); }
-      const x = -110 + 220 * u; g.globalAlpha = 0.4; g.fillStyle = pal.core; poly(g, [[x, -70], [x + 15, -70], [x - 25, 70], [x - 40, 70]]); g.fill(); poly(g, [[x + 21, -70], [x + 26, -70], [x - 14, 70], [x - 19, 70]]); g.fill();
-      g.restore();
-      g.save(); g.shadowColor = pal.deep; g.shadowBlur = 12 + 6 * b; g.lineJoin = 'round';
-      g.globalAlpha = 1; g.lineWidth = 5; g.strokeStyle = pal.main; sh(1); g.stroke(); g.restore();
-      g.lineWidth = 2.4; g.strokeStyle = pal.core; sh(1); g.stroke();
-      g.globalAlpha = 0.5; g.lineWidth = 1.4; g.strokeStyle = pal.light; sh(0.86); g.stroke(); g.globalAlpha = 1;
+    // 聖盾：剛好罩住身體的盾形光暈（循環，慢慢呼吸）。全部是暈開的柔邊，沒有線條和反光，看起來朦朧
+    barrier: { w: 130, h: 136, ox: 65, oy: 62, n: 16, fps: 10, loop: true, draw(g, u, f, pal) {
+      const b = 0.5 + 0.5 * Math.sin(u * TAU), FAR = 1000, S = g.getTransform().a;
+      const sh = (q) => { g.beginPath(); g.moveTo(0, -42 * q); g.quadraticCurveTo(18 * q, -32 * q, 36 * q, -34 * q); g.quadraticCurveTo(41 * q, 17 * q, 0, 46 * q); g.quadraticCurveTo(-41 * q, 17 * q, -36 * q, -34 * q); g.quadraticCurveTo(-18 * q, -32 * q, 0, -42 * q); g.closePath(); };
+      // 只留模糊的影子：本體畫在畫布外，影子落回原位
+      const soft = (q, blur, color, a, w) => {
+        g.save(); g.shadowColor = color; g.shadowBlur = blur * S; g.shadowOffsetX = FAR * S; g.translate(-FAR, 0); g.globalAlpha = a; g.lineJoin = 'round';
+        sh(q); if (w) { g.lineWidth = w; g.stroke(); } else g.fill();
+        g.restore();
+      };
+      soft(1.02, 20, pal.main, 0.7 + 0.3 * b, 12);            // 外圈散開的光
+      soft(0.94, 12, pal.light, 0.24 + 0.08 * b);            // 盾面薄霧
+      soft(0.96, 11, pal.main, 0.6, 7);                      // 柔柔的盾形邊
+      soft(0.94, 7, pal.core, 0.75 + 0.25 * b, 5);
+      for (let i = 0; i < 5; i++) {                          // 盾裡緩緩飄動的光霧
+        const a = u * TAU + i * 1.26; halo(g, Math.cos(i * 2.4) * 17 + Math.sin(a) * 6, Math.sin(i * 2.4) * 19 - 3 + Math.cos(a) * 5, 17, pal.core, 0.16 + 0.1 * Math.sin(a + i));
+      }
     } },
 
     // 頭上的獵殺印記：三格＝疊 1、2、3 層
