@@ -37,7 +37,13 @@ NV.CONFIG = {
   // 第五輪：Lv5～20 這段升級需求 ×earlyExpMul（約 −18%），後期不動；planMinPerLevel 同步縮，「N 分鐘經驗」的獎勵不變
   earlyExpMul: 0.82, earlyExpFrom: 5, earlyExpTo: 19,
   lateExpMul: 0.9, lateExpFrom: 30,   // 第八輪：0.75→0.9（假觀眾照真人玩以後 0.75 會到 Lv50；推算 0.9 中位數約 Lv48）
-  earlyMul: (lv) => (lv >= NV.CONFIG.earlyExpFrom && lv <= NV.CONFIG.earlyExpTo ? NV.CONFIG.earlyExpMul : lv >= NV.CONFIG.lateExpFrom ? NV.CONFIG.lateExpMul : 1),
+  midExpMul: 0.75, midExpFrom: 20, midExpTo: 29,   // 12-24：Lv20～29 升級需求 ×0.75（經驗表抹平後頭目給的經驗變少，這段卡約 13 小時）；「N 分鐘經驗」的獎勵不變
+  earlyMul: (lv) => {
+    const C = NV.CONFIG;
+    if (lv >= C.earlyExpFrom && lv <= C.earlyExpTo) return C.earlyExpMul;
+    if (lv >= C.midExpFrom && lv <= C.midExpTo) return C.midExpMul;
+    return lv >= C.lateExpFrom ? C.lateExpMul : 1;
+  },
   expToNext: (lv) => (NV.CONFIG.expTable[lv - 1] || Infinity) * NV.CONFIG.earlyMul(lv),
   baseStats: (lv) => ({
     maxHp: 60 + 14 * (lv - 1),
