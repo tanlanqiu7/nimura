@@ -22,7 +22,8 @@ function readSource(file, ref) {
 }
 function gameFiles(ref) {
   const html = readSource('index.html', ref);
-  return [...html.matchAll(/<script\s+src="(src\/[^"]+)"/g)].map((m) => m[1]).filter((f) => !/main\.js$/.test(f));
+  // lib/ 裡的遊戲自製函式庫也要載（例如 sprite-phaser.js），只跳過 Phaser 本體和啟動檔
+  return [...html.matchAll(/<script\s+src="((?:src|lib)\/[^"]+)"/g)].map((m) => m[1]).filter((f) => !/(main|phaser\.min)\.js$/.test(f));
 }
 const compiled = new Map();
 function scriptFor(file, ref) {
@@ -99,7 +100,7 @@ function makeContext(ref) {
     console,
     localStorage: { getItem: (k) => (store.has(k) ? store.get(k) : null), setItem: (k, v) => store.set(k, String(v)), removeItem: (k) => store.delete(k) },
     WebSocket: class { send() {} close() {} },
-    location: { search: '' },
+    location: { search: '', protocol: 'file:' },
     document: STUB,
   };
   ctx.window = ctx;
@@ -109,7 +110,9 @@ function makeContext(ref) {
   const M = Object.create(ctxMath);
   M.random = () => ctx.__world.rng();
   ctx.Math = M;
-  class Scene { constructor() { for (const k of ['add', 'tweens', 'cameras', 'input', 'sys', 'make', 'children', 'scale', 'game', 'anims', 'textures', 'load', 'sound', 'physics', 'lights', 'plugins', 'registry', 'data']) this[k] = STUB; } }
+  class Scene { constructor() { for (const k of ['add', 'tweens', 'cameras', 'input', 'sys', 'make', 'children', 'scale', 'game', 'anims', 'textures', 'load', 'sound', 'physics', 'lights', 'plugins', 'registry', 'data']) this[k] = STUB;
+    // 沒有畫面：圖片一律當作沒載到，遊戲會改用色塊占位圖（不跑動畫邏輯）
+    this.textures = { exists: () => false }; this.cache = { json: { exists: () => false } }; } }
   ctx.Phaser = new Proxy({ Scene }, { get: (t, k) => (k in t ? t[k] : STUB) });
   ctx.__store = store;
   ctx.__hooked = new Set();
