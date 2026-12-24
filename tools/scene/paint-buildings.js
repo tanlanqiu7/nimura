@@ -202,17 +202,51 @@ function kingImage([edge, fill]) {
   const h = document.createElement('canvas'); h.width = c.width / 2; h.height = c.height / 2; const hg = h.getContext('2d'); hg.imageSmoothingQuality = 'high'; hg.drawImage(c, 0, 0, h.width, h.height);
   return h;
 }
+// 蠟筆筆觸：沿著線撒小點，邊緣毛毛的，跟國王的原圖同一種線
+function crayon(g, pts, w, color, closed = true) {
+  const n = closed ? pts.length : pts.length - 1; g.fillStyle = color;
+  for (let i = 0; i < n; i++) {
+    const [x1, y1] = pts[i], [x2, y2] = pts[(i + 1) % pts.length], L = Math.hypot(x2 - x1, y2 - y1), dx = (x2 - x1) / L, dy = (y2 - y1) / L;
+    for (let t = 0; t < L; t += 0.35) for (let k = 0; k < 3; k++) {
+      const o = (rnd() + rnd() - 1) * w * 0.62, r = rnd(0.35, 0.8);
+      g.globalAlpha = rnd(0.65, 1); g.beginPath(); g.arc(x1 + dx * t - dy * o, y1 + dy * t + dx * o, r, 0, 7); g.fill();
+    }
+  }
+  g.globalAlpha = 1;
+}
+const arc = (x, y, rx, ry, a, b, n = 30) => Array.from({ length: n + 1 }, (_, i) => { const t = a + (b - a) * i / n; return [x + Math.cos(t) * rx, y + Math.sin(t) * ry]; });
+const fillPts = (g, pts, c) => { g.beginPath(); pts.forEach((p, i) => (i ? g.lineTo(...p) : g.moveTo(...p))); g.closePath(); g.fillStyle = c; g.fill(); };
+// 圓形石台的一層：頂面橢圓＋側面
+function drum(g, y, rx, h, topC, sideC, edge) {
+  const ry = rx * 0.2, side = arc(0, y, rx, ry, 0, Math.PI).concat(arc(0, y - h, rx, ry, Math.PI, 0));
+  fillPts(g, side, sideC); crayon(g, side, 3, edge);
+  const top = arc(0, y - h, rx, ry, 0, Math.PI * 2); fillPts(g, top, topC); crayon(g, top.slice(0, -1), 3, edge);
+}
+// 紅毯從台面垂到前面，下緣一圈白毛邊（跟披風同一套）
+function carpet(g, y, h, rx, w) {
+  const ry = rx * 0.2, front = (x) => y - h + ry * Math.sqrt(1 - (x / rx) ** 2);
+  const xs = Array.from({ length: 13 }, (_, i) => -w + w * 2 * i / 12);
+  const p = [[-w * 0.92, y - h - ry * 0.35], [w * 0.92, y - h - ry * 0.35]].concat(xs.slice().reverse().map((x) => [x, front(x) + h - 2.5]));
+  fillPts(g, p, '#b00a04'); crayon(g, p, 2.2, '#1c1410');
+  const hem = xs.map((x) => [x, front(x) + h - 3]);
+  g.beginPath(); hem.forEach((q, i) => (i ? g.lineTo(...q) : g.moveTo(...q))); g.lineWidth = 5; g.lineCap = 'round'; g.strokeStyle = '#f1eeea'; g.stroke();
+  crayon(g, hem, 6, '#fbfaf8', false);
+}
 const STATUE = [0, 1, 2, 3, 4, 5].map((st) => (g) => {
-  const slab = st >= 4 ? '#fbf3e0' : '#a8a196', W = 36 + Math.min(st, 4) * 3;
-  shadow(g, W * 2 + 24);
-  let y = 0;
-  const step = (w, h, c) => { box(g, -w, y - h, w * 2, h, c); y -= h; };
-  if (st >= 3) step(W + 9, 8, slab);
-  step(W + 2, 9, slab); step(W - 5, 10, st >= 4 ? '#f2e2b8' : '#beb7aa');
-  if (st >= 2) for (const x of [-16, 0, 16]) poly2(g, [[x, y + 1.5], [x + 4, y + 5], [x, y + 8.5], [x - 4, y + 5]], ['#e2604a', '#7cc4e0', '#8fcf6a'][(x + 16) / 16], 1.6);
-  if (st >= 4) line(g, [[-W + 7, y + 11], [W - 7, y + 11]], 2.4, '#e0a92c');
+  const [top, side, edge] = [
+    ['#cbc5bb', '#aba49a', '#77706a'], ['#d3cdc0', '#b3ab9c', '#857857'], ['#ddd5c3', '#bdb29c', '#947a3c'],
+    ['#e6dcc4', '#cbbd98', '#a87c24'], ['#fbf4e2', '#ecdcb0', '#bb7f14'], ['#fff3c4', '#ffd23c', '#c98408'],
+  ][st];
+  const R = 48;
+  g.fillStyle = 'rgba(50,32,16,.28)'; g.beginPath(); g.ellipse(0, -5, (st >= 3 ? 62 : R) + 9, 14, 0, 0, 7); g.fill();
+  let y = -10;
+  if (st >= 3) { drum(g, y, 60, 7, top, side, edge); y -= 9; }
+  const h = st >= 3 ? 12 : 13;
+  drum(g, y, R, h, top, side, edge);
+  if (st === 1 || st >= 4) crayon(g, arc(0, y - h * 0.45, R, R * 0.2, 0.1, Math.PI - 0.1), 2.4, st >= 5 ? '#fff6cf' : '#e0a21c', false);
+  if (st >= 2) carpet(g, y, h, R, 25);
+  const foot = y - h + 3;
   const k = 0.205, img = kingImage(KING_BODY[st]);   // 原圖身體中心 x≈286、腳底 y≈362
-  g.imageSmoothingQuality = 'high'; g.drawImage(img, -286 * k, y - 358 * k, KING.width * k, KING.height * k);
-  if (st >= 3) { pot(g, -W - 8, 2, 0.8); pot(g, W + 8, 2, 0.8); }
-  if (st >= 5) { sparkle(g, -46, y - 58, 7); sparkle(g, 43, y - 50, 6); sparkle(g, 30, y - 78, 5); }
+  g.imageSmoothingQuality = 'high'; g.drawImage(img, -286 * k, foot - 358 * k, KING.width * k, KING.height * k);
+  if (st >= 5) { sparkle(g, -47, foot - 58, 7); sparkle(g, 43, foot - 50, 6); }
 });

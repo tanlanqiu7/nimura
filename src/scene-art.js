@@ -125,11 +125,11 @@ NV.sceneArt = {
 
   // 王之雕像：圖、名牌、下一階的進度條（r＝0～1，滿階給 null）
   statue(s, p, st, max, r) {
-    const base = p.y + 40, parts = [s.add.image(0, 0, 'sc-statue-' + st).setOrigin(0.5, 108 / 120).setScale(0.5), this.sign(s, 0, 0, '王之雕像 ' + st + '/' + max, 15)];
+    const base = p.y + 40, parts = [s.add.image(0, 0, 'sc-statue-' + st).setOrigin(0.5, 108 / 120).setScale(0.5), this.sign(s, 0, 10, '王之雕像 ' + st + '/' + max, 15)];
     if (r !== null) {
       const bar = s.add.graphics();
-      bar.fillStyle(0x26221b, 1).fillRoundedRect(-42, 11, 84, 9, 3);
-      if (r > 0.02) bar.fillStyle(0xffd34a, 1).fillRect(-40, 13, 80 * r, 5);
+      bar.fillStyle(0x26221b, 1).fillRoundedRect(-42, 21, 84, 9, 3);
+      if (r > 0.02) bar.fillStyle(0xffd34a, 1).fillRect(-40, 23, 80 * r, 5);
       parts.push(bar);
     }
     return s.add.container(p.x, base, parts).setDepth(base - 18);
