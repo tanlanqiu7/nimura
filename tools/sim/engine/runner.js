@@ -87,7 +87,9 @@ function runFight(v, seed) {
   const f = v.fight || {};
   let base, groupOf = () => 'semi', startInfo = {};
   if (v.from && v.from.season) {
-    const sv = Object.assign({}, v.from.season, { probes: [] });
+    // 暫時改的數值／git 版本要帶進起點那一局，不然反推、比較改頭目數值會完全沒效果
+    const sv = Object.assign({}, v.from.season, { probes: [], ref: v.ref, patch: v.patch,
+      patches: Object.assign({}, v.from.season.patches, v.patches) });
     const r = runSeason(sv, seed, { stopAt: parseTrigger(v.from.at) });
     if (r.error) return { seed, error: r.error, fights: [] };
     if (!r.stopped) return { seed, fights: [], error: null, note: '整局跑完都沒到起點（' + v.from.at + '）' };
