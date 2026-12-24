@@ -10,6 +10,9 @@ const root = path.resolve(__dirname, '../..'), out = path.join(root, 'assets/sce
   await p.addScriptTag({ path: path.join(root, 'src/data.js') });
   await p.addScriptTag({ path: path.join(__dirname, 'paint.js') });
   for (const f of ['paint-buildings.js', 'paint-zones.js']) if (fs.existsSync(path.join(__dirname, f))) await p.addScriptTag({ path: path.join(__dirname, f) });
+  // 泥球畫的國王（王之雕像本體）
+  const king = 'data:image/png;base64,' + fs.readFileSync(path.join(__dirname, 'king.png')).toString('base64');
+  await p.evaluate((src) => new Promise((ok, no) => { window.KING = new Image(); KING.onload = ok; KING.onerror = no; KING.src = src; }), king);
   const files = await p.evaluate(() => {
     const res = {};
     const make = (name, w, h, k, ox, oy, fn, type = 'image/png', q) => {

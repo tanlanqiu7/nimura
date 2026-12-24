@@ -182,28 +182,37 @@ Object.assign(BUILDINGS, {
   }),
 });
 
-// 王之雕像 0～5 階：石頭薯來姆一步步變全金，底座越來越氣派
+// 王之雕像 0～5 階：本體是泥球親手畫的國王（king.png，去背原圖，由 build.js 載入成 KING），
+// 只把身體的顏色從石頭一步步換成全金，其餘（表情、披風、長斧）照原圖；底座越來越氣派
+const KING_BODY = [   // [描邊, 填色]
+  ['#77706a', '#cbc5bb'], ['#857857', '#d3cab2'], ['#947a3c', '#dfcb94'], ['#a87c24', '#ecce74'], ['#bb7f14', '#f8d158'], ['#c98408', '#ffd23c'],
+];
+function kingImage([edge, fill]) {
+  const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+  const E = rgb(edge), F = rgb(fill), c = document.createElement('canvas'); c.width = KING.width; c.height = KING.height;
+  const g = c.getContext('2d'); g.drawImage(KING, 0, 0);
+  const im = g.getImageData(0, 0, c.width, c.height), d = im.data, cl = (v) => Math.max(0, Math.min(1, v));
+  for (let i = 0; i < d.length; i += 4) {
+    const w = cl((d[i + 1] - d[i + 2] - 8) / 22) * cl((d[i + 1] - 70) / 40);   // 橘／膚色才換；紅披風、腮紅、黑白不動
+    const t = cl((d[i + 2] - 24) / 136);
+    for (let k = 0; k < 3; k++) d[i + k] = d[i + k] * (1 - w) + (E[k] + (F[k] - E[k]) * t) * w;
+  }
+  g.putImageData(im, 0, 0);
+  // 分兩次縮小，線條才不會鋸齒
+  const h = document.createElement('canvas'); h.width = c.width / 2; h.height = c.height / 2; const hg = h.getContext('2d'); hg.imageSmoothingQuality = 'high'; hg.drawImage(c, 0, 0, h.width, h.height);
+  return h;
+}
 const STATUE = [0, 1, 2, 3, 4, 5].map((st) => (g) => {
-  const gold = '#ffd04a', stoneC = '#bdb6aa';
-  const body = [stoneC, '#c6bda9', '#d2c08c', '#e2c66c', '#f2ca54', gold][st], crown = st >= 1 ? gold : '#cfc8bc';
-  const slab = st >= 4 ? '#fbf3e0' : '#a8a196', W = 34 + Math.min(st, 4) * 3;
+  const slab = st >= 4 ? '#fbf3e0' : '#a8a196', W = 36 + Math.min(st, 4) * 3;
   shadow(g, W * 2 + 24);
-  // 背後的紅披風：最先畫，身體和底座都蓋在它前面，只從兩側露出來
-  const top = st >= 3 ? -27 : -19;   // 底座頂端
-  poly(g, [[-13, top - 38], [-29, top - 32], [-40, top - 14], [-46, top + 9], [-37, top + 5], [-30, top + 10], [30, top + 10], [37, top + 5], [46, top + 9], [40, top - 14], [29, top - 32], [13, top - 38]], '#d23c34');
-  for (const s of [-1, 1]) line(g, [[s * 28, top - 25], [s * 36, top + 1]], 1.8, '#8e2320');
   let y = 0;
   const step = (w, h, c) => { box(g, -w, y - h, w * 2, h, c); y -= h; };
   if (st >= 3) step(W + 9, 8, slab);
   step(W + 2, 9, slab); step(W - 5, 10, st >= 4 ? '#f2e2b8' : '#beb7aa');
   if (st >= 2) for (const x of [-16, 0, 16]) poly2(g, [[x, y + 1.5], [x + 4, y + 5], [x, y + 8.5], [x - 4, y + 5]], ['#e2604a', '#7cc4e0', '#8fcf6a'][(x + 16) / 16], 1.6);
   if (st >= 4) line(g, [[-W + 7, y + 11], [W - 7, y + 11]], 2.4, '#e0a92c');
-  // 身體：跟薯來姆同一個飯糰輪廓
-  poly(g, [[-29, y], [-22, y - 22], [-13, y - 37], [0, y - 42], [13, y - 37], [22, y - 22], [29, y]], body);
-  oval(g, -9, y - 27, 3.4, 4, INK, 0); oval(g, 9, y - 27, 3.4, 4, INK, 0); oval(g, -8, y - 28.4, 1.1, 1.1, '#fff', 0); oval(g, 10, y - 28.4, 1.1, 1.1, '#fff', 0);
-  curve(g, [[-4.5, y - 19.5], [-2, y - 17], [2, y - 17], [4.5, y - 19.5]], 2.2);   // 小微笑
-  poly2(g, [[-15, y - 36], [-19, y - 53], [-8, y - 45], [0, y - 58], [8, y - 45], [19, y - 53], [15, y - 36]], crown, 2.8);
-  if (st >= 1) for (const [x, c] of [[-8, '#e2604a'], [0, '#7cc4e0'], [8, '#e2604a']]) oval(g, x, y - 40, 2, 2, c, 1.2);
+  const k = 0.205, img = kingImage(KING_BODY[st]);   // 原圖身體中心 x≈286、腳底 y≈362
+  g.imageSmoothingQuality = 'high'; g.drawImage(img, -286 * k, y - 358 * k, KING.width * k, KING.height * k);
   if (st >= 3) { pot(g, -W - 8, 2, 0.8); pot(g, W + 8, 2, 0.8); }
-  if (st >= 5) { sparkle(g, -30, y - 40, 7); sparkle(g, 31, y - 30, 6); sparkle(g, 22, y - 58, 5); }
+  if (st >= 5) { sparkle(g, -46, y - 58, 7); sparkle(g, 43, y - 50, 6); sparkle(g, 30, y - 78, 5); }
 });
