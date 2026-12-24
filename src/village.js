@@ -123,6 +123,12 @@ NV.Village = class {
     if (!s.add) return;
     if (this.statueSpr) this.statueSpr.destroy();
     const st = this.statueStage(), max = C.statueSteps.length;
+    if (NV.sceneArt && NV.sceneArt.on) {
+      const lo = st ? this.statueNeed(st) : 0;
+      const r = st < max ? U.clamp((this.statueGold - lo) / (this.statueNeed(st + 1) - lo), 0, 1) : null;
+      this.statueSpr = NV.sceneArt.statue(s, p, st, max, r);
+      return;
+    }
     const g = s.add.graphics();
     g.fillStyle(0x000000, 0.2).fillEllipse(4, 34, 110, 26);
     g.fillStyle(0x9a8a70, 1).fillRoundedRect(-48, 14, 96, 26, 6);                 // 台座

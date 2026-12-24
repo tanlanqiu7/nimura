@@ -9,6 +9,7 @@ const root = path.resolve(__dirname, '../..'), out = path.join(root, 'assets/sce
   await p.setContent('<body></body>');
   await p.addScriptTag({ path: path.join(root, 'src/data.js') });
   await p.addScriptTag({ path: path.join(__dirname, 'paint.js') });
+  for (const f of ['paint-buildings.js', 'paint-zones.js']) if (fs.existsSync(path.join(__dirname, f))) await p.addScriptTag({ path: path.join(__dirname, f) });
   const files = await p.evaluate(() => {
     const res = {};
     const make = (name, w, h, k, ox, oy, fn, type = 'image/png', q) => {
@@ -19,6 +20,7 @@ const root = path.resolve(__dirname, '../..'), out = path.join(root, 'assets/sce
     make('fog_2.webp', NV.ZONES[1].rect.w, NV.ZONES[1].rect.h, 1, 0, 0, (g) => drawFog(g, NV.ZONES[1].rect, ['#c3cfc0', '#d5dfd0', '#cad6c6', '#9fb09f']), 'image/webp', 0.92);
     make('fog_3.webp', NV.ZONES[2].rect.w, NV.ZONES[2].rect.h, 1, 0, 0, (g) => drawFog(g, NV.ZONES[2].rect, ['#a397b4', '#b8acc8', '#ada0be', '#85789a']), 'image/webp', 0.92);
     for (const [key, lvs] of Object.entries(BUILDINGS)) lvs.forEach((fn, i) => make('b_' + key + '_' + (i + 1) + '.png', 190, 170, 2, 95, 158, (g) => { srand(100 + i); fn(g); }));
+    STATUE.forEach((fn, i) => make('statue_' + i + '.png', 130, 120, 2, 65, 108, (g) => { srand(40); fn(g); }));
     for (const [key, [w, h, fn]] of Object.entries(PROPS)) make('p_' + key + '.png', w, h, 2, w / 2, h - 2, (g) => { srand(3); fn(g); });
     return res;
   });

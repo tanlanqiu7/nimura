@@ -129,13 +129,13 @@ const BUILDINGS = {
     shadow(g, W * 2 + 18);
     if (lv >= 4) snailShell(g, 46, -58, 29);
     // 大藥瓶屋頂
-    const R = 31 * k, cy = -46 * k - R * 0.52, liq = ['#7cc4e0', '#7cc4e0', '#b08be0', '#f08fb0'][lv - 1];
+    const R = 31 * k, cy = -46 * k - R * 0.3, liq = ['#7cc4e0', '#7cc4e0', '#b08be0', '#f08fb0'][lv - 1];
     box(g, -9 * k, cy - R - 8 * k, 18 * k, 13 * k, '#dff1f2');
     oval(g, 0, cy, R * 1.12, R, '#dff1f2');
     g.save(); smooth(g, ell(0, cy, R * 1.12 - 3, R - 3), true); g.clip();
-    g.fillStyle = liq; g.beginPath(); g.moveTo(-60, cy - 4); g.quadraticCurveTo(-18, cy - 12, 0, cy - 4); g.quadraticCurveTo(18, cy + 4, 60, cy - 6); g.lineTo(60, 0); g.lineTo(-60, 0); g.fill(); g.restore();
+    g.fillStyle = liq; g.beginPath(); g.moveTo(-60, cy - 11); g.quadraticCurveTo(-18, cy - 19, 0, cy - 11); g.quadraticCurveTo(18, cy - 3, 60, cy - 13); g.lineTo(60, 0); g.lineTo(-60, 0); g.fill(); g.restore();
     oval(g, 0, cy, R * 1.12, R, null);
-    for (const [x, y, r] of [[-12, 6, 4], [8, 10, 3], [14, 1, 2.4]]) oval(g, x * k, cy + y * k, r, r, '#ffffffaa', 1.4);
+    for (const [x, y, r] of [[-12, -1, 4], [7, 3, 3], [14, -5, 2.4]]) oval(g, x * k, cy + y * k, r, r, '#ffffffaa', 1.4);
     box(g, -11 * k, cy - R - 14 * k, 22 * k, 9 * k, '#b9814c');
     // 房身
     const T = -40 * k - 2;
@@ -148,9 +148,9 @@ const BUILDINGS = {
     if (lv >= 4) { sparkle(g, -40, cy - 12); sparkle(g, 26, cy - 34, 6); snailShell(g, W - 14, -7, 9, '#e0c070'); }
   }),
   gacha: [1, 2, 3, 4].map((lv) => (g) => {
-    const k = [0.72, 0.8, 0.86, 0.86][lv - 1], W = 50 * k;
+    const k = [0.68, 0.74, 0.8, 0.8][lv - 1], W = 53 * k;
     shadow(g, W * 2 + 30);
-    if (lv >= 2) for (const s of [-1, 1]) {   // 小旗
+    if (lv >= 2) for (const s of lv >= 4 ? [1] : [-1, 1]) {   // 小旗
       line(g, [[s * (W + 12), 0], [s * (W + 12), -62]], 3); poly(g, [[s * (W + 12), -62], [s * (W + 28), -55], [s * (W + 12), -47]], s < 0 ? '#7cc4e0' : '#ffd257', 2.4);
     }
     const cy = -46 * k - 32 * k, R = 38 * k;
@@ -172,9 +172,9 @@ const BUILDINGS = {
     poly(g, [[-20 * k, cy - R + 5], [-13 * k, cy - R - 9 * k], [13 * k, cy - R - 9 * k], [20 * k, cy - R + 5]], '#e2604a');
     if (lv >= 3) {
       for (let a = 0; a < 7; a++) oval(g, -W + 4 + a * (W * 2 - 8) / 6, -48.5 * k, 2.6, 2.6, a % 2 ? '#ffd257' : '#ff8a70', 1.4);
-      if (lv === 3) star5(g, 0, cy - R - 9, 11, '#ffd257');
+      if (lv === 3) star5(g, 0, cy - R + 4, 11, '#ffd257');
     }
-    if (lv >= 4) { batterDrip(g, -25, 25, cy - R - 4, 17, 5); shrimpTail(g, 0, cy - R + 1, 0.8); sparkle(g, -34, cy - 30, 6); sparkle(g, 37, cy - 24); }
+    if (lv >= 4) { batterDrip(g, -25, 25, cy - R - 4, 17, 5); shrimpTail(g, -W - 14, 0, 1); sparkle(g, -34, cy - 30, 6); sparkle(g, 37, cy - 24); }
   }),
 };
 const bottle = (g, x, y, c, s = 1) => { box(g, x - 2.5 * s, y - 20 * s, 5 * s, 7 * s, '#dff1f2', 2); oval(g, x, y - 7 * s, 7 * s, 7 * s, c, 2.4); };
@@ -195,7 +195,7 @@ function restaurant(g, lv) {
   smooth(g, bumpy(ell(-3, -H - R / 2 + 1, 9, 4.5, 8), 5, 1.4), true); paint(g, '#efae48', 2);
   poly(g, [[6, -H - R / 2 + 1], [13, -H - R / 2 - 5], [13, -H - R / 2 + 6]], '#e0623f', 1.8);
   if (lv >= 3) { lantern(g, -W - 3, -H + 26); lantern(g, W + 3, -H + 26); pot(g, -W + 1, 1, 0.9); pot(g, W - 1, 1, 0.9); }
-  if (lv >= 4) { batterDrip(g, -W + 12, W - 12, -H - R - 3, 11, 9); shrimpTail(g, -22, -H - R - 2, 1); sparkle(g, 20, -H - R - 12, 6); sparkle(g, -W + 2, -H - R + 4); }
+  if (lv >= 4) { batterDrip(g, -W + 12, W - 12, -H - R - 3, 11, 9); shrimpTail(g, -W + 2, -H - 14, 0.95); sparkle(g, 20, -H - R - 12, 6); sparkle(g, W + 4, -H - 12); }
 }
 
 // ---------- 地圖零件 ----------
@@ -297,14 +297,6 @@ function drawVillage(g, NV) {
   fenceH(g, 668, 912, 664, 24); fenceH(g, 1008, 1252, 664, 24);
 }
 
-function drawPlainZone(g, z, base, mark) {   // 之後才細畫的區域：先用同畫風的底
-  srand(z.id * 97);
-  const edge = blobRect(z.rect, 3.5, 34);
-  g.save(); smooth(g, edge, true); g.fillStyle = base; g.fill(); g.clip();
-  for (let i = 0; i < 60; i++) tuft(g, rnd(z.rect.x + 20, z.rect.x + z.rect.w - 20), rnd(z.rect.y + 20, z.rect.y + z.rect.h - 10), rnd(5, 8), mark);
-  g.restore(); smooth(g, edge, true); paint(g, null, 5);
-}
-
 function drawGates(g, NV) {
   const [w, s, e] = NV.ZONES.map((z) => z.gate);
   srand(5);
@@ -312,16 +304,13 @@ function drawGates(g, NV) {
   patch(w.x - 10, w.y, 24, 24); patch(e.x + 10, e.y, 24, 24); patch(s.x, s.y, 30, 36);
   for (const [x, y] of [[w.x - 10, w.y], [e.x + 10, e.y]]) { line(g, [[x - 24, y - 24], [x + 24, y - 24]], 3); line(g, [[x - 24, y + 24], [x + 24, y + 24]], 3); }
   line(g, [[s.x - 30, s.y - 34], [s.x - 30, s.y + 34]], 3); line(g, [[s.x + 30, s.y - 34], [s.x + 30, s.y + 34]], 3);
-  // 金蝦平原的木門：兩根門柱掛小炸蝦牌
-  for (const y of [w.y - 27, w.y + 48]) { box(g, w.x - 17, y - 44, 14, 44, '#a87545', 3); oval(g, w.x - 10, y - 47, 9, 6, '#efae48', 2.6); }
 }
 
 function drawMap(g, NV) {
   srand(9);
   g.fillStyle = '#5d4933'; g.fillRect(0, 0, 1920, 1080);
   for (let i = 0; i < 130; i++) { const x = rnd(0, 1920), y = rnd(0, 1080); curve(g, [[x, y], [x + 7, y - 3], [x + 14, y]], 2, '#513e2b'); }
-  drawPlainZone(g, NV.ZONES[1], '#8fae8c', '#749572');
-  drawPlainZone(g, NV.ZONES[2], '#8d7ca6', '#77668f');
+  drawForest(g, NV); drawAltarZone(g, NV);
   drawPlain(g, NV); drawVillage(g, NV); drawGates(g, NV);
 }
 
