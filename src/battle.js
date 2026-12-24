@@ -281,6 +281,7 @@ NV.Battle = class {
       if (!this.aliveMonsters.length) return;
       if (!this.cast(sl, sk.key)) continue;
       sl.cds[sk.key] = now + sk.cd;
+      if (NV.art) sl.act(NV.art.skillAct(sk.key));
       if (sl.wears(16)) sl.buffs.lamp = { until: now + 5 };          // 雷火冥燈
       this.scene.floatText(sl.x, sl.y - 48, sk.name, '#ffd0ff', 15);
       if (sl.buff('clone') && sk.key !== 'clone') sl.cloneFlash();   // 影分身期間，分身跟著放技能（畫面）
@@ -429,6 +430,7 @@ NV.Battle = class {
       const target = this.pickTarget();
       if (!target) break;
       s.tweens.add({ targets: sl.gfx, x: 10, duration: 80, yoyo: true });
+      sl.act('attack');
       this.hit(sl, target, 1);
       this.quickShot(sl);
       if (sl.wears(14) && Math.random() < 0.1) {                    // 燈籠果

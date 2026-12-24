@@ -1,0 +1,247 @@
+{
+ "cell": 128,
+ "characters": {
+  "幼年薯來姆": {
+   "anchor": [
+    0.5,
+    0.92
+   ],
+   "animations": {
+    "idle": {
+     "frames": [
+      "幼年薯來姆/idle/00",
+      "幼年薯來姆/idle/01",
+      "幼年薯來姆/idle/02",
+      "幼年薯來姆/idle/03",
+      "幼年薯來姆/idle/04",
+      "幼年薯來姆/idle/05",
+      "幼年薯來姆/idle/06",
+      "幼年薯來姆/idle/07",
+      "幼年薯來姆/idle/08",
+      "幼年薯來姆/idle/09",
+      "幼年薯來姆/idle/10",
+      "幼年薯來姆/idle/11"
+     ],
+     "frameRate": 12.0,
+     "repeat": -1
+    },
+    "move": {
+     "frames": [
+      "幼年薯來姆/move/00",
+      "幼年薯來姆/move/01",
+      "幼年薯來姆/move/02",
+      "幼年薯來姆/move/03",
+      "幼年薯來姆/move/04",
+      "幼年薯來姆/move/05",
+      "幼年薯來姆/move/06",
+      "幼年薯來姆/move/07",
+      "幼年薯來姆/move/08",
+      "幼年薯來姆/move/09",
+      "幼年薯來姆/move/10",
+      "幼年薯來姆/move/11",
+      "幼年薯來姆/move/12",
+      "幼年薯來姆/move/13",
+      "幼年薯來姆/move/14",
+      "幼年薯來姆/move/15",
+      "幼年薯來姆/move/16",
+      "幼年薯來姆/move/17"
+     ],
+     "frameRate": 12.0,
+     "repeat": -1
+    },
+    "blink": {
+     "frames": [
+      "幼年薯來姆/blink/00",
+      "幼年薯來姆/blink/01",
+      "幼年薯來姆/blink/02",
+      "幼年薯來姆/blink/03",
+      "幼年薯來姆/blink/04",
+      "幼年薯來姆/blink/05",
+      "幼年薯來姆/blink/06",
+      "幼年薯來姆/blink/07",
+      "幼年薯來姆/blink/08",
+      "幼年薯來姆/blink/09",
+      "幼年薯來姆/blink/10",
+      "幼年薯來姆/blink/11"
+     ],
+     "frameRate": 12.0,
+     "repeat": 0
+    },
+    "jump": {
+     "frames": [
+      "幼年薯來姆/jump/00",
+      "幼年薯來姆/jump/01",
+      "幼年薯來姆/jump/02",
+      "幼年薯來姆/jump/03",
+      "幼年薯來姆/jump/04",
+      "幼年薯來姆/jump/05",
+      "幼年薯來姆/jump/06",
+      "幼年薯來姆/jump/07",
+      "幼年薯來姆/jump/08",
+      "幼年薯來姆/jump/09",
+      "幼年薯來姆/jump/10",
+      "幼年薯來姆/jump/11"
+     ],
+     "frameRate": 12.0,
+     "repeat": 0
+    },
+    "hit": {
+     "frames": [
+      "幼年薯來姆/hit/00",
+      "幼年薯來姆/hit/01",
+      "幼年薯來姆/hit/02",
+      "幼年薯來姆/hit/03",
+      "幼年薯來姆/hit/04",
+      "幼年薯來姆/hit/05"
+     ],
+     "frameRate": 12.0,
+     "repeat": 0,
+     "hitFrame": 0
+    },
+    "death": {
+     "frames": [
+      "幼年薯來姆/death/00",
+      "幼年薯來姆/death/01",
+      "幼年薯來姆/death/02",
+      "幼年薯來姆/death/03",
+      "幼年薯來姆/death/04",
+      "幼年薯來姆/death/05",
+      "幼年薯來姆/death/06",
+      "幼年薯來姆/death/07",
+      "幼年薯來姆/death/08",
+      "幼年薯來姆/death/09"
+     ],
+     "frameRate": 12.0,
+     "repeat": 0
+    },
+    "attack": {
+     "frames": [
+      "幼年薯來姆/attack/00",
+      "幼年薯來姆/attack/01",
+      "幼年薯來姆/attack/02",
+      "幼年薯來姆/attack/03",
+      "幼年薯來姆/attack/04",
+      "幼年薯來姆/attack/05",
+      "幼年薯來姆/attack/06",
+      "幼年薯來姆/attack/07",
+      "幼年薯來姆/attack/08"
+     ],
+     "frameRate": 12.0,
+     "repeat": 0,
+     "hitFrame": 4
+    },
+    "cast": {
+     "frames": [
+      "幼年薯來姆/cast/00",
+      "幼年薯來姆/cast/01",
+      "幼年薯來姆/cast/02",
+      "幼年薯來姆/cast/03",
+      "幼年薯來姆/cast/04",
+      "幼年薯來姆/cast/05",
+      "幼年薯來姆/cast/06",
+      "幼年薯來姆/cast/07",
+      "幼年薯來姆/cast/08",
+      "幼年薯來姆/cast/09",
+      "幼年薯來姆/cast/10",
+      "幼年薯來姆/cast/11"
+     ],
+     "frameRate": 12.0,
+     "repeat": 0,
+     "hitFrame": 6
+    },
+    "charge": {
+     "frames": [
+      "幼年薯來姆/charge/00",
+      "幼年薯來姆/charge/01",
+      "幼年薯來姆/charge/02",
+      "幼年薯來姆/charge/03",
+      "幼年薯來姆/charge/04",
+      "幼年薯來姆/charge/05"
+     ],
+     "frameRate": 12.0,
+     "repeat": -1
+    },
+    "buff": {
+     "frames": [
+      "幼年薯來姆/buff/00",
+      "幼年薯來姆/buff/01",
+      "幼年薯來姆/buff/02",
+      "幼年薯來姆/buff/03",
+      "幼年薯來姆/buff/04",
+      "幼年薯來姆/buff/05",
+      "幼年薯來姆/buff/06",
+      "幼年薯來姆/buff/07",
+      "幼年薯來姆/buff/08",
+      "幼年薯來姆/buff/09",
+      "幼年薯來姆/buff/10",
+      "幼年薯來姆/buff/11"
+     ],
+     "frameRate": 12.0,
+     "repeat": 0,
+     "hitFrame": 3
+    },
+    "heal": {
+     "frames": [
+      "幼年薯來姆/heal/00",
+      "幼年薯來姆/heal/01",
+      "幼年薯來姆/heal/02",
+      "幼年薯來姆/heal/03",
+      "幼年薯來姆/heal/04",
+      "幼年薯來姆/heal/05",
+      "幼年薯來姆/heal/06",
+      "幼年薯來姆/heal/07",
+      "幼年薯來姆/heal/08",
+      "幼年薯來姆/heal/09",
+      "幼年薯來姆/heal/10",
+      "幼年薯來姆/heal/11"
+     ],
+     "frameRate": 12.0,
+     "repeat": 0,
+     "hitFrame": 4
+    },
+    "ghost": {
+     "frames": [
+      "幼年薯來姆/ghost/00",
+      "幼年薯來姆/ghost/01",
+      "幼年薯來姆/ghost/02",
+      "幼年薯來姆/ghost/03",
+      "幼年薯來姆/ghost/04",
+      "幼年薯來姆/ghost/05",
+      "幼年薯來姆/ghost/06",
+      "幼年薯來姆/ghost/07",
+      "幼年薯來姆/ghost/08",
+      "幼年薯來姆/ghost/09",
+      "幼年薯來姆/ghost/10",
+      "幼年薯來姆/ghost/11",
+      "幼年薯來姆/ghost/12",
+      "幼年薯來姆/ghost/13",
+      "幼年薯來姆/ghost/14",
+      "幼年薯來姆/ghost/15",
+      "幼年薯來姆/ghost/16",
+      "幼年薯來姆/ghost/17"
+     ],
+     "frameRate": 12.0,
+     "repeat": -1
+    },
+    "revive": {
+     "frames": [
+      "幼年薯來姆/revive/00",
+      "幼年薯來姆/revive/01",
+      "幼年薯來姆/revive/02",
+      "幼年薯來姆/revive/03",
+      "幼年薯來姆/revive/04",
+      "幼年薯來姆/revive/05",
+      "幼年薯來姆/revive/06",
+      "幼年薯來姆/revive/07",
+      "幼年薯來姆/revive/08",
+      "幼年薯來姆/revive/09",
+      "幼年薯來姆/revive/10"
+     ],
+     "frameRate": 12.0,
+     "repeat": 0,
+     "hitFrame": 6
+    }
+   }
+  }
+ }
+}

@@ -4,8 +4,13 @@ window.NV = window.NV || {};
 NV.MainScene = class extends Phaser.Scene {
   constructor() { super('main'); }
 
+  preload() {
+    if (NV.art) NV.art.preload(this);
+  }
+
   create() {
     const C = NV.CONFIG;
+    if (NV.art) NV.art.create(this);
     NV.scene = this;
     this.rt = 0;                  // 實際秒（受 ?speed 影響，不受 gameSpeed 影響）
     this.gt = 0;                  // 遊戲秒
