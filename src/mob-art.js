@@ -19,7 +19,7 @@ NV.MOB_ART = {
   },
   strikeSec: 7 / 18,                   // 攻擊動作開始到打中的秒數
   flinchSec: 1.2,                      // 被打的反應至少隔這麼久才播一次，免得一直抖
-  merchant: { from: [960, 668], stand: [885, 632], scale: 0.8 },
+  merchant: { from: [960, 668], stand: [846, 630], scale: 0.8 },
 };
 
 NV.mobArt = {
