@@ -185,9 +185,13 @@ Object.assign(BUILDINGS, {
 // 王之雕像 0～5 階：石頭薯來姆一步步變全金，底座越來越氣派
 const STATUE = [0, 1, 2, 3, 4, 5].map((st) => (g) => {
   const gold = '#ffd04a', stoneC = '#bdb6aa';
-  const body = [stoneC, '#c6bda9', '#d2c08c', '#e2c66c', '#f2ca54', gold][st], scarf = st >= 2 ? '#c93a34' : '#9c958a', crown = st >= 1 ? gold : '#cfc8bc';
+  const body = [stoneC, '#c6bda9', '#d2c08c', '#e2c66c', '#f2ca54', gold][st], crown = st >= 1 ? gold : '#cfc8bc';
   const slab = st >= 4 ? '#fbf3e0' : '#a8a196', W = 34 + Math.min(st, 4) * 3;
   shadow(g, W * 2 + 24);
+  // 背後的紅披風：最先畫，身體和底座都蓋在它前面，只從兩側露出來
+  const top = st >= 3 ? -27 : -19;   // 底座頂端
+  poly(g, [[-13, top - 38], [-29, top - 32], [-40, top - 14], [-46, top + 9], [-37, top + 5], [-30, top + 10], [30, top + 10], [37, top + 5], [46, top + 9], [40, top - 14], [29, top - 32], [13, top - 38]], '#d23c34');
+  for (const s of [-1, 1]) line(g, [[s * 28, top - 25], [s * 36, top + 1]], 1.8, '#8e2320');
   let y = 0;
   const step = (w, h, c) => { box(g, -w, y - h, w * 2, h, c); y -= h; };
   if (st >= 3) step(W + 9, 8, slab);
@@ -196,9 +200,8 @@ const STATUE = [0, 1, 2, 3, 4, 5].map((st) => (g) => {
   if (st >= 4) line(g, [[-W + 7, y + 11], [W - 7, y + 11]], 2.4, '#e0a92c');
   // 身體：跟薯來姆同一個飯糰輪廓
   poly(g, [[-29, y], [-22, y - 22], [-13, y - 37], [0, y - 42], [13, y - 37], [22, y - 22], [29, y]], body);
-  poly(g, [[-24, y - 17], [0, y - 12], [24, y - 17], [26, y - 11], [6, y - 5], [0, y], [-6, y - 5], [-26, y - 11]], scarf, 2.4);
   oval(g, -9, y - 27, 3.4, 4, INK, 0); oval(g, 9, y - 27, 3.4, 4, INK, 0); oval(g, -8, y - 28.4, 1.1, 1.1, '#fff', 0); oval(g, 10, y - 28.4, 1.1, 1.1, '#fff', 0);
-  oval(g, 0, y - 20, 5, 3.6, st >= 2 ? '#f59ab8' : '#d6cfc2', 1.8);
+  curve(g, [[-4.5, y - 19.5], [-2, y - 17], [2, y - 17], [4.5, y - 19.5]], 2.2);   // 小微笑
   poly2(g, [[-15, y - 36], [-19, y - 53], [-8, y - 45], [0, y - 58], [8, y - 45], [19, y - 53], [15, y - 36]], crown, 2.8);
   if (st >= 1) for (const [x, c] of [[-8, '#e2604a'], [0, '#7cc4e0'], [8, '#e2604a']]) oval(g, x, y - 40, 2, 2, c, 1.2);
   if (st >= 3) { pot(g, -W - 8, 2, 0.8); pot(g, W + 8, 2, 0.8); }
