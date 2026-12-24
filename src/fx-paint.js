@@ -134,6 +134,13 @@ NV.fxPaint = (() => {
   };
 
   // ---------- 特效（u＝0..1 進度，f＝第幾格）。原點＝目標腳底或中心 ----------
+  // 刀光掃過去，回傳刀尖目前的角度
+  const sweep = (g, pal, u) => {
+    const a1 = -2.4 + 3.6 * outExpo(ph(u, 0, 0.55)), a0 = -2.4 + 3.6 * Math.pow(ph(u, 0.12, 1), 1.5) * 0.85, b = ph(u, 0.35, 1);
+    moon(g, pal, 96 + 8 * u, a0, a1, 44 * (1 - 0.55 * b), b, 4);
+    return a1;
+  };
+
   const CLIPS = {
     // 腳下魔法陣（壓扁成地面透視）
     circle: { w: 190, h: 90, ox: 95, oy: 45, n: 20, fps: 24, draw(g, u, f, pal) {
@@ -188,10 +195,11 @@ NV.fxPaint = (() => {
 
     // 大刀光：從左上劈到右下
     slash: { w: 240, h: 240, ox: 120, oy: 120, n: 12, fps: 24, draw(g, u, f, pal) {
-      const a1 = -2.4 + 3.6 * outExpo(ph(u, 0, 0.55)), a0 = -2.4 + 3.6 * Math.pow(ph(u, 0.12, 1), 1.5) * 0.85, b = ph(u, 0.35, 1);
-      moon(g, pal, 96 + 8 * u, a0, a1, 44 * (1 - 0.55 * b), b, 4);
+      const a1 = sweep(g, pal, u);
       if (f > 0) shards(g, pal, Math.cos(a1) * 88, Math.sin(a1) * 88, ph(u, 0.08, 0.9), { n: 7, R: 44, seed: 12, len: 16, w: 6, a0: a1 - 0.6, arc: 2.6 });
     } },
+    // 同一道刀光，不帶碎片（無畏斬）
+    cleave: { w: 240, h: 240, ox: 120, oy: 120, n: 12, fps: 24, draw(g, u, f, pal) { sweep(g, pal, u); } },
 
     // 細長斬痕（刺客）
     needle: { w: 280, h: 60, ox: 140, oy: 30, n: 10, fps: 24, draw(g, u, f, pal) {
@@ -261,12 +269,29 @@ NV.fxPaint = (() => {
       g.fillStyle = pal.core; poly(g, [[-6, 0], [-21, -6], [-72, j(3) * 0.5], [-21, 6]]); g.fill();
     } },
 
-    // 手裡劍（旋轉循環，簡約：只有描邊和兩個色階）
-    shuriken: { w: 48, h: 48, ox: 24, oy: 24, n: 4, fps: 24, loop: true, draw(g, u, f, pal) {
+    // 手裡劍（旋轉循環，小而簡約：兩個色階，加一圈淡淡的光和刀尖的旋光）
+    shuriken: { w: 64, h: 64, ox: 32, oy: 32, n: 4, fps: 24, loop: true, draw(g, u, f, pal) {
+      halo(g, 0, 0, 31, '#8fc4ff', 0.75);
       g.rotate(u * Math.PI / 2);
+      g.lineCap = 'round';
+      for (let i = 0; i < 4; i++) for (let k = 0; k < 5; k++) { const a = i * Math.PI / 2 - 0.2 - k * 0.2; g.globalAlpha = 0.8 * (1 - k / 5); g.lineWidth = 3.2 - k * 0.5; g.strokeStyle = k < 2 ? pal.core : '#a8d4ff'; g.beginPath(); g.arc(0, 0, 20, a - 0.2, a); g.stroke(); }
+      g.globalAlpha = 1;
       const blade = (k) => poly(g, starPts(0, 0, 4, 6 * k, 20 * k, 0, 0, 0));
       inked(g, pal, 4, pal.main, () => blade(1)); g.fillStyle = pal.light; blade(0.6); g.fill();
       g.beginPath(); g.arc(0, 0, 2.6, 0, TAU); g.fillStyle = pal.ink; g.fill();
+    } },
+    // 手裡劍後面拖的一道細光（朝右，原點＝手裡劍）
+    streak: { w: 84, h: 24, ox: 78, oy: 12, n: 1, fps: 1, loop: true, draw(g) {
+      for (const [c, h, L] of [['#7fb8ff', 8, 74], ['#d8ecff', 4.5, 62], ['#ffffff', 2, 46]]) {
+        const gr = g.createLinearGradient(-L, 0, 0, 0); gr.addColorStop(0, c + '00'); gr.addColorStop(1, c + 'd0');
+        g.fillStyle = gr; poly(g, [[-L, 0], [0, -h], [0, h]]); g.fill();
+      }
+    } },
+    // 手裡劍命中的一點閃光（十字星芒，很快就收掉）
+    glint: { w: 72, h: 72, ox: 36, oy: 36, n: 6, fps: 24, draw(g, u, f, pal) {
+      const k = 1 - u; if (k <= 0) return;
+      halo(g, 0, 0, 34, '#8fc4ff', 0.9 * k);
+      g.rotate(0.3); inked(g, pal, 2.5, pal.core, () => poly(g, starPts(0, 0, 4, 4.5 * k, 31 * (0.35 + 0.65 * k), 0, 0, 0)));
     } },
 
     // 衝刺氣勁（朝右，包在身體前面）。會循環
@@ -312,20 +337,22 @@ NV.fxPaint = (() => {
       g.fillStyle = '#ffffff99'; poly(g, [[-22, -20], [-13, -21], [-21, 8], [-25, -2]]); g.fill();
     } },
 
-    // 金色光罩（循環）
-    barrier: { w: 120, h: 112, ox: 60, oy: 62, n: 12, fps: 12, loop: true, draw(g, u, f, pal) {
-      const R = 45, gr = g.createRadialGradient(0, 0, R * 0.45, 0, 0, R);
-      gr.addColorStop(0, pal.main + '08'); gr.addColorStop(0.7, pal.main + '30'); gr.addColorStop(1, pal.main + 'a0');
-      g.beginPath(); g.arc(0, 0, R, 0, TAU); g.fillStyle = gr; g.fill();
-      for (const [c, w] of [[pal.ink, 6], [pal.main, 3.5], [pal.core, 1.2]]) { g.lineWidth = w; g.strokeStyle = c; g.beginPath(); g.arc(0, 0, R, 0, TAU); g.stroke(); }
-      g.save(); g.beginPath(); g.arc(0, 0, R - 3, 0, TAU); g.clip();
-      g.lineWidth = 2; g.strokeStyle = pal.light + 'b0';   // 六角紋，亮帶由下往上掃
-      for (let i = -3; i <= 3; i++) for (let j = -3; j <= 3; j++) {
-        const x = i * 21, y = j * 24 + (i & 1 ? 12 : 0), d = Math.abs(((y + 50) / 100 + u) % 1 - 0.5);
-        g.globalAlpha = Math.hypot(x, y) > 24 ? 0.25 + 0.75 * (1 - Math.min(1, d * 4)) : 0; poly(g, [0, 1, 2, 3, 4, 5].map((k) => [x + Math.cos(k * TAU / 6) * 12, y + Math.sin(k * TAU / 6) * 12])); g.stroke();
-      }
+    // 聖盾：淡金色的盾形光暈，籠罩整個身體（循環，慢慢呼吸）。只有光、不描深邊，才不會蓋住人
+    barrier: { w: 150, h: 160, ox: 75, oy: 76, n: 16, fps: 12, loop: true, draw(g, u, f, pal) {
+      const b = 0.5 + 0.5 * Math.sin(u * TAU);
+      const sh = (q) => { g.beginPath(); g.moveTo(0, -56 * q); g.quadraticCurveTo(24 * q, -43 * q, 48 * q, -45 * q); g.quadraticCurveTo(54 * q, 22 * q, 0, 60 * q); g.quadraticCurveTo(-54 * q, 22 * q, -48 * q, -45 * q); g.quadraticCurveTo(-24 * q, -43 * q, 0, -56 * q); g.closePath(); };
+      halo(g, 0, 0, 74, pal.main, 0.3 + 0.12 * b);
+      const gr = g.createRadialGradient(0, -2, 14, 0, -2, 62);
+      gr.addColorStop(0, pal.light + '14'); gr.addColorStop(0.55, pal.light + '50'); gr.addColorStop(1, pal.core + 'b8');
+      sh(1); g.fillStyle = gr; g.fill();
+      g.save(); sh(1); g.clip();                             // 內緣往裡暈開，再一道斜斜的反光慢慢掃過
+      g.lineJoin = 'round'; for (const [w, a] of [[26, 0.1], [17, 0.14], [9, 0.22]]) { g.globalAlpha = a + 0.05 * b; g.lineWidth = w; g.strokeStyle = pal.light; sh(1); g.stroke(); }
+      const x = -110 + 220 * u; g.globalAlpha = 0.4; g.fillStyle = pal.core; poly(g, [[x, -70], [x + 15, -70], [x - 25, 70], [x - 40, 70]]); g.fill(); poly(g, [[x + 21, -70], [x + 26, -70], [x - 14, 70], [x - 19, 70]]); g.fill();
       g.restore();
-      g.lineCap = 'round'; g.lineWidth = 5; g.strokeStyle = pal.core; g.beginPath(); g.arc(0, 0, R - 9, -2.6, -1.9); g.stroke(); g.beginPath(); g.arc(0, 0, R - 9, -1.72, -1.62); g.stroke();
+      g.save(); g.shadowColor = pal.deep; g.shadowBlur = 12 + 6 * b; g.lineJoin = 'round';
+      g.globalAlpha = 1; g.lineWidth = 5; g.strokeStyle = pal.main; sh(1); g.stroke(); g.restore();
+      g.lineWidth = 2.4; g.strokeStyle = pal.core; sh(1); g.stroke();
+      g.globalAlpha = 0.5; g.lineWidth = 1.4; g.strokeStyle = pal.light; sh(0.86); g.stroke(); g.globalAlpha = 1;
     } },
 
     // 頭上的獵殺印記：三格＝疊 1、2、3 層

@@ -48,11 +48,11 @@ NV.fx = {
     this.on = true;
     // 開場先把會用到的特效畫好，遊戲中就不會卡一下
     const need = {
-      blue: ['shield', 'slash', 'pop'], gold: ['charge', 'dash', 'impact', 'crack', 'slash', 'barrier', 'arrow', 'pop'], red: ['whirl', 'pop', 'slash', 'impact', 'crack'],
+      blue: ['shield', 'slash', 'pop'], gold: ['charge', 'dash', 'impact', 'crack', 'slash', 'barrier', 'arrow', 'pop'], red: ['whirl', 'pop', 'slash', 'cleave'],
       green: ['charge', 'arrow', 'impact', 'pop'], teal: ['arrow', 'pop'], orange: ['charge', 'arrow', 'impact', 'needle', 'pop', 'mark'],
       fire: ['charge', 'fireball', 'impact', 'flame', 'crack', 'pop'], yellow: ['charge', 'circle', 'beam', 'pop'], ice: ['charge', 'circle', 'blizzard', 'ice', 'iceblock', 'pop'],
       violet: ['pop'], heal: ['charge', 'healring', 'healup', 'pop'], holy: ['charge', 'circle', 'pillar', 'feathers', 'healup', 'pop'],
-      silver: ['slash', 'needle', 'shuriken', 'pop'], crimson: ['needle', 'impact', 'pop'], indigo: ['needle', 'poof', 'pop'], shadow: ['poof'], dust: ['dust'],
+      silver: ['slash', 'needle', 'shuriken', 'streak', 'glint', 'pop'], crimson: ['needle', 'impact', 'pop'], indigo: ['needle', 'poof', 'pop'], shadow: ['poof'], dust: ['dust'],
     };
     for (const pal in need) for (const c of need[pal]) NV.fxPaint.bake(scene, c, pal, this.S);
   },
@@ -159,7 +159,7 @@ NV.fx = {
     if (K.self) clip('charge', x + dir * 6, y - (magic ? 40 : 12), { scale: 0.8, depth: 1990 });
 
     switch (key) {
-      case 'shield': case 'holyShield': break;                      // 盾和光罩由 aura() 顯示
+      case 'shield': case 'holyShield': break;                      // 盾和盾形光暈由 aura() 顯示
 
       case 'charge': {
         const dx = t0.x - x - dir * 34, dy = t0.y - y;
@@ -191,12 +191,10 @@ NV.fx = {
         break;
       }
 
-      case 'fearless':                                              // 一刀比一刀大，最後一刀劈裂地面
+      case 'fearless':                                              // 三刀，一刀比一刀大（只有刀光，沒有爆炸和地裂）
         at(T - 60, () => move([{ x: t0.x - x - dir * 46, y: t0.y - y, ms: 100, hold: 520 }, { x: 0, y: 0, ms: 260 }]));
         hits.forEach((m, i) => at(T + 40 + i * 190, () => {
-          const last = i === hits.length - 1;
-          clip('slash', m.x, m.y, { flip: i % 2 ? !flip : flip, scale: 0.55 + i * 0.28 }); this.shake(m, 5 + i * 3);
-          if (last) { clip('crack', m.x, m.y + m.r - 4, ground); clip('impact', m.x, m.y, { scale: 0.85 }); }
+          clip('cleave', m.x, m.y, { flip: i % 2 ? !flip : flip, scale: 0.55 + i * 0.28 }); this.shake(m, 5 + i * 3);
         }));
         break;
 
@@ -300,7 +298,11 @@ NV.fx = {
       }
 
       case 'shuriken':
-        hits.forEach((m, i) => at(T + i * 80, () => this.fly('shuriken', pal, x + dir * 10, y - 12, m.x, m.y + NV.util.rand(-6, 6), { spin: true, duration: 190, scale: 0.8, ease: 'Sine.easeIn', onHit: () => { clip('pop', m.x, m.y, { scale: 0.4 }); this.shake(m, 3); } })));
+        hits.forEach((m, i) => at(T + i * 80, () => {
+          const x0 = x + dir * 10, y0 = y - 12, y1 = m.y + NV.util.rand(-6, 6), o = { duration: 190, ease: 'Sine.easeIn' };
+          this.fly('streak', pal, x0, y0, m.x, y1, { ...o, scale: 0.8, depth: 1999 });
+          this.fly('shuriken', pal, x0, y0, m.x, y1, { ...o, spin: true, scale: 0.8, onHit: () => { clip('glint', m.x, y1, { scale: 0.8 }); this.shake(m, 3); } });
+        }));
         break;
 
       case 'clone': clip('poof', x - 30, y + 4); break;
@@ -322,7 +324,7 @@ NV.fx = {
     return wait + 200;
   },
 
-  // 聖盾反擊：從光罩射出金光
+  // 聖盾反擊：從盾形光暈射出金光
   counter(sl, m) {
     if (!this.on || !this.use(1, 60)) return;
     this.fly('arrow', 'gold', sl.x + (m.x < sl.x ? -30 : 30), sl.y - 6, m.x, m.y, { duration: 140, scale: 0.7, onHit: () => { this.clip('pop', 'gold', m.x, m.y, { scale: 0.6 }); this.shake(m, 4); } });
