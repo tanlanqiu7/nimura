@@ -173,7 +173,7 @@ NV.Battle = class {
   hit(sl, m, mult, opts = {}) {
     if (!m || m.hp <= 0) return 0;
     const U = NV.util, s = this.scene;
-    if (opts.skill && this.fxHits) this.fxHits.push(m);             // 給技能特效用
+    if (opts.skill && this.fxHits) { s.fxDelay = this.fxBase + this.fxStep * this.fxHits.length; this.fxHits.push(m); }   // 給技能特效用
     // 命中（近視、濃霧）
     if (Math.random() > sl.hitChance()) { s.floatText(m.x, m.y - 20, 'Miss', '#c8c8c8', 14); return 0; }
     let dmg = this.effAtk(sl, m) * mult * U.rand(0.9, 1.1) - m.def * 0.5;
@@ -223,7 +223,7 @@ NV.Battle = class {
       def *= 1 + aura;
     }
     let dmg = raw * U.rand(0.9, 1.1) - def * 0.5;
-    if (sl.buff('shield')) dmg *= 1 - FX.shield.reduce;
+    if (sl.buff('shield')) { dmg *= 1 - FX.shield.reduce; if (NV.fx) NV.fx.blocked(sl); }
     if (sl.buff('diceHurt')) dmg *= 1.5;
     dmg *= sl.dynHurt();
     dmg = Math.max(1, Math.round(dmg));
@@ -235,6 +235,7 @@ NV.Battle = class {
     if (m && m.hp > 0 && sl.wears(10) && Math.random() < 0.1) this.hit(sl, m, 1);   // 閃亮蝦殼反擊
     // 聖盾期間被打就反擊
     if (m && m.hp > 0 && sl.has('holyShield') && sl.buff('regen') && sl.state === 'fighting') {
+      if (NV.fx) NV.fx.counter(sl, m);
       this.hitFlat(sl, m, sl.stats.def * FX.holyShield.counter);
     }
     return dmg;
@@ -298,7 +299,8 @@ NV.Battle = class {
   // 放技能＋特效：cast 期間記下打到哪些怪
   castFx(sl, key, target) {
     this.fxHits = []; this.fxRevived = null;
-    this.scene.fxDelay = NV.fx ? NV.fx.impactMs(sl, key) : 0;       // 傷害數字等特效打中才跳（只影響畫面）
+    this.fxBase = this.scene.fxDelay = NV.fx ? NV.fx.impactMs(sl, key) : 0;
+    this.fxStep = NV.fx ? NV.fx.stepMs(key) : 0;                    // 傷害數字等特效打中才跳（只影響畫面）
     const ok = this.cast(sl, key);
     this.scene.fxDelay = 0;
     if (ok && NV.fx) NV.fx.skill(sl, key, this.fxHits, { target, allies: key === 'heal' ? this.members : null, revived: this.fxRevived });
@@ -317,7 +319,7 @@ NV.Battle = class {
         sl.buffs.shield = { until: now + FX.shield.dur }; return true;
       case 'charge': {
         const m = this.aliveMonsters.reduce((a, b) => (b.hp > a.hp ? b : a));
-        this.scene.tweens.add({ targets: sl.gfx, x: Math.max(0, m.x - sl.x - 20), duration: 120, yoyo: true, delay: Math.max(0, (this.scene.fxDelay || 0) - 130) });
+        if (!NV.fx || !NV.fx.on) this.scene.tweens.add({ targets: sl.gfx, x: Math.max(0, m.x - sl.x - 20), duration: 120, yoyo: true });
         this.hit(sl, m, FX.charge.mul, { skill: 1 });
         if (m.hp > 0) { this.creditStun(sl, m, now + FX.charge.stun); m.frozenUntil = Math.max(m.frozenUntil, now + FX.charge.stun); }
         return true;
@@ -346,7 +348,7 @@ NV.Battle = class {
       case 'blizzard':
         this.aliveMonsters.forEach((m) => {
           this.hit(sl, m, FX.blizzard.mul, { skill: 1 });
-          if (m.hp > 0 && Math.random() < FX.blizzard.freeze) { this.creditStun(sl, m, now + FX.blizzard.freezeSec); m.frozenUntil = now + FX.blizzard.freezeSec; }
+          if (m.hp > 0 && Math.random() < FX.blizzard.freeze) { this.creditStun(sl, m, now + FX.blizzard.freezeSec); m.frozenUntil = m.iceUntil = now + FX.blizzard.freezeSec; }
         });
         return true;
       case 'heal': {
@@ -358,7 +360,7 @@ NV.Battle = class {
       case 'holyLight': {
         const ghost = [...this.scene.slimes.values()].find((x) => x.state === 'ghost' && this.scene.zoneAt(x) === this.zone.id);
         if (ghost) {
-          this.fxRevived = { x: ghost.x, y: ghost.y };
+          this.fxRevived = ghost;
           ghost.revive(FX.holyLight.hp);
           this.st(sl).heal += ghost.stats.maxHp * FX.holyLight.hp;
           this.scene.floatText(ghost.x, ghost.y - 60, '聖光！', '#fff3b0', 20);
@@ -414,8 +416,9 @@ NV.Battle = class {
       const r = sl.buff('arrowRain');
       if (r && r.next <= now) {
         r.next = now + 1;
-        if (NV.fx) NV.fx.rain(sl, this.aliveMonsters);
+        this.scene.fxDelay = NV.fx ? NV.fx.rain(sl, this.aliveMonsters) : 0;
         this.aliveMonsters.forEach((m) => this.hit(sl, m, NV.SKILL_FX.arrowRain.mul, { skill: 1 }));
+        this.scene.fxDelay = 0;
       }
       const g = sl.buff('regen');
       if (g) this.healSlime(sl, sl, sl.stats.maxHp * g.v * dt);
@@ -444,7 +447,7 @@ NV.Battle = class {
       sl.attackTimer = this.atkInterval(sl) * U.rand(0.9, 1.1);
       const target = this.pickTarget();
       if (!target) break;
-      s.tweens.add({ targets: sl.gfx, x: 10, duration: 80, yoyo: true });
+      if (!sl.fxMove) s.tweens.add({ targets: sl.gfx, x: 10, duration: 80, yoyo: true });
       sl.act('attack');
       if (NV.fx) NV.fx.attack(sl, target);
       this.hit(sl, target, 1);
@@ -474,6 +477,8 @@ NV.Battle = class {
       s.tweens.add({ targets: m.sprite, x: m.x - 12, duration: 90, yoyo: true });
       this.hurt(t, m.atk, m);
     }
+
+    if (NV.fx && NV.fx.on) this.aliveMonsters.forEach((m) => NV.fx.monster(m));
 
     this.updateExtra(dt);
 

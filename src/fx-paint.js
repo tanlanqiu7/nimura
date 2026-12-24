@@ -14,6 +14,14 @@ NV.FX_PAL = {
   holy: { ink: '#7a5210', deep: '#eeb030', main: '#ffe070', light: '#fff6c0', core: '#ffffff' },
   crimson: { ink: '#3a0418', deep: '#a00a3a', main: '#ff2f62', light: '#ffa0b8', core: '#ffffff' },
   indigo: { ink: '#10123a', deep: '#2c38b8', main: '#6a7aff', light: '#b8c8ff', core: '#ffffff' },
+  blue: { ink: '#12305c', deep: '#2f6fd0', main: '#62b0ff', light: '#c4e6ff', core: '#ffffff' },
+  green: { ink: '#1c4a10', deep: '#4c9a1e', main: '#94e03c', light: '#dcff9a', core: '#ffffff' },
+  fire: { ink: '#5a1606', deep: '#e0441a', main: '#ff8a2a', light: '#ffd860', core: '#fffbe0' },
+  yellow: { ink: '#6a4400', deep: '#f0a400', main: '#ffe02e', light: '#fff69a', core: '#ffffff' },
+  ice: { ink: '#1a4a86', deep: '#3f9cf0', main: '#86d8ff', light: '#d4f5ff', core: '#ffffff' },
+  heal: { ink: '#0f5a34', deep: '#25b060', main: '#66e88c', light: '#c8ffd0', core: '#ffffff' },
+  silver: { ink: '#2c3648', deep: '#7c8ea8', main: '#c0d0e4', light: '#eef5ff', core: '#ffffff' },
+  shadow: { ink: '#0a0614', deep: '#241a3c', main: '#40306a', light: '#6c58a4', core: '#c8b8ff' },
   dust: { ink: '#5a4028', deep: '#b8925e', main: '#e6cc98', light: '#fff0cc', core: '#ffffff' },
 };
 
@@ -253,14 +261,12 @@ NV.fxPaint = (() => {
       g.fillStyle = pal.core; poly(g, [[-6, 0], [-21, -6], [-72, j(3) * 0.5], [-21, 6]]); g.fill();
     } },
 
-    // 手裡劍（旋轉循環）
-    shuriken: { w: 80, h: 80, ox: 40, oy: 40, n: 4, fps: 24, loop: true, draw(g, u, f, pal) {
-      halo(g, 0, 0, 38, pal.main, 0.7);
+    // 手裡劍（旋轉循環，簡約：只有描邊和兩個色階）
+    shuriken: { w: 48, h: 48, ox: 24, oy: 24, n: 4, fps: 24, loop: true, draw(g, u, f, pal) {
       g.rotate(u * Math.PI / 2);
-      const blade = (k) => { g.beginPath(); for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2, p = (R, d) => [Math.cos(a + d) * R * k, Math.sin(a + d) * R * k]; g[i ? 'lineTo' : 'moveTo'](...p(9, -0.75)); g.quadraticCurveTo(...p(17, -0.55), ...p(32, 0)); g.quadraticCurveTo(...p(16, 0.25), ...p(9, 0.75)); } g.closePath(); };
-      inked(g, pal, 5, pal.deep, () => blade(1)); g.fillStyle = pal.light; blade(0.78); g.fill();
-      g.beginPath(); g.arc(0, 0, 5, 0, TAU); g.fillStyle = pal.ink; g.fill();
-      g.lineWidth = 2.5; g.strokeStyle = pal.core; for (const d of [0.4, 0.4 + Math.PI]) { g.beginPath(); g.arc(0, 0, 33, d, d + 1); g.stroke(); }
+      const blade = (k) => poly(g, starPts(0, 0, 4, 6 * k, 20 * k, 0, 0, 0));
+      inked(g, pal, 4, pal.main, () => blade(1)); g.fillStyle = pal.light; blade(0.6); g.fill();
+      g.beginPath(); g.arc(0, 0, 2.6, 0, TAU); g.fillStyle = pal.ink; g.fill();
     } },
 
     // 衝刺氣勁（朝右，包在身體前面）。會循環
@@ -279,6 +285,149 @@ NV.fxPaint = (() => {
       if (u < 0.55) star(g, pal, 0, 0, 6, 40 * (1 - ph(u, 0.1, 0.7) * 0.7), 0.3, 5, 1.3);
       shards(g, pal, 0, 0, u, { n: 7, R: 42, seed: 17, len: 15, w: 5 });
     } },
+
+    // 橫向雷光（朝右，原點＝手上）。長度由遊戲端拉伸
+    beam: { w: 480, h: 130, ox: 40, oy: 65, n: 16, fps: 24, draw(g, u, f, pal) {
+      const L = 400, len = L * outExpo(ph(u, 0, 0.16)), pulse = [0, 5, 9].filter((x) => f >= x).pop(), a = f - pulse;
+      const k = Math.max(0, 1 - a * 0.17) * (1 - ph(u, 0.7, 1)), seed = f >> 1;
+      if (k <= 0.03) return;
+      for (let i = 0; i < 6; i++) halo(g, len * i / 5, 0, 60, pal.main, 0.45 * k);
+      const paths = [[boltPts(0, 0, len, 0, 11, 13, seed), 1]];
+      for (const d of [1, -1]) paths.push([boltPts(4, 0, len * 0.96, 0, 13, 30, seed + 9 * d + 40), 0.36]);
+      for (let i = 0; i < 6; i++) { const x = len * (0.15 + 0.14 * i), d = i % 2 ? 1 : -1; paths.push([boltPts(x, 0, x + 34, d * (28 + 22 * r(i, seed)), 3, 7, i + seed), 0.3]); }
+      bolt(g, pal, paths, 11 * k + 1);
+      star(g, pal, 0, 0, 7, 30 * (0.5 + 0.5 * k), f, seed, 1.4);
+      star(g, pal, len, 0, 8, 38 * (0.4 + 0.6 * k), f * 0.7, seed + 1, 1.4);
+    } },
+
+    // 藍色大盾：舉起來的瞬間（最後一格就是停留的樣子）
+    shield: { w: 90, h: 100, ox: 45, oy: 50, n: 8, fps: 24, draw(g, u, f, pal) {
+      const k = 0.3 + 0.7 * outBack(ph(u, 0, 0.7));
+      if (u < 1) halo(g, 0, 0, 44, pal.light, 0.8 * (1 - u));
+      g.scale(k * 0.86, k);
+      const sh = (q) => { g.beginPath(); g.moveTo(0, -38 * q); g.quadraticCurveTo(16 * q, -29 * q, 32 * q, -30 * q); g.quadraticCurveTo(36 * q, 14 * q, 0, 40 * q); g.quadraticCurveTo(-36 * q, 14 * q, -32 * q, -30 * q); g.quadraticCurveTo(-16 * q, -29 * q, 0, -38 * q); g.closePath(); };
+      inked(g, pal, 6, pal.light, () => sh(1)); g.fillStyle = pal.deep; sh(0.84); g.fill();
+      g.save(); sh(0.84); g.clip(); g.fillStyle = pal.main; g.fillRect(-40, -44, 40, 90); g.restore();
+      inked(g, pal, 3, pal.core, () => poly(g, starPts(0, -4, 4, 5, 17, 0, 0, 0)));
+      g.fillStyle = '#ffffff99'; poly(g, [[-22, -20], [-13, -21], [-21, 8], [-25, -2]]); g.fill();
+    } },
+
+    // 金色光罩（循環）
+    barrier: { w: 120, h: 112, ox: 60, oy: 62, n: 12, fps: 12, loop: true, draw(g, u, f, pal) {
+      const R = 45, gr = g.createRadialGradient(0, 0, R * 0.45, 0, 0, R);
+      gr.addColorStop(0, pal.main + '08'); gr.addColorStop(0.7, pal.main + '30'); gr.addColorStop(1, pal.main + 'a0');
+      g.beginPath(); g.arc(0, 0, R, 0, TAU); g.fillStyle = gr; g.fill();
+      for (const [c, w] of [[pal.ink, 6], [pal.main, 3.5], [pal.core, 1.2]]) { g.lineWidth = w; g.strokeStyle = c; g.beginPath(); g.arc(0, 0, R, 0, TAU); g.stroke(); }
+      g.save(); g.beginPath(); g.arc(0, 0, R - 3, 0, TAU); g.clip();
+      g.lineWidth = 2; g.strokeStyle = pal.light + 'b0';   // 六角紋，亮帶由下往上掃
+      for (let i = -3; i <= 3; i++) for (let j = -3; j <= 3; j++) {
+        const x = i * 21, y = j * 24 + (i & 1 ? 12 : 0), d = Math.abs(((y + 50) / 100 + u) % 1 - 0.5);
+        g.globalAlpha = Math.hypot(x, y) > 24 ? 0.25 + 0.75 * (1 - Math.min(1, d * 4)) : 0; poly(g, [0, 1, 2, 3, 4, 5].map((k) => [x + Math.cos(k * TAU / 6) * 12, y + Math.sin(k * TAU / 6) * 12])); g.stroke();
+      }
+      g.restore();
+      g.lineCap = 'round'; g.lineWidth = 5; g.strokeStyle = pal.core; g.beginPath(); g.arc(0, 0, R - 9, -2.6, -1.9); g.stroke(); g.beginPath(); g.arc(0, 0, R - 9, -1.72, -1.62); g.stroke();
+    } },
+
+    // 頭上的獵殺印記：三格＝疊 1、2、3 層
+    mark: { w: 52, h: 52, ox: 26, oy: 26, n: 3, fps: 1, loop: true, draw(g, u, f, pal) {
+      const hot = NV.FX_PAL.red;
+      for (const [c, w] of [[pal.ink, 7], [pal.main, 3.5]]) { g.lineWidth = w; g.strokeStyle = c; g.lineCap = 'butt'; g.beginPath(); g.arc(0, 0, 14, 0, TAU); g.stroke(); for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + Math.PI / 4; g.beginPath(); g.moveTo(Math.cos(a) * 11, Math.sin(a) * 11); g.lineTo(Math.cos(a) * (w > 5 ? 23.5 : 22), Math.sin(a) * (w > 5 ? 23.5 : 22)); g.stroke(); } }
+      for (let i = 0; i < 3; i++) { const a = -Math.PI / 2 + i * TAU / 3; g.beginPath(); g.arc(Math.cos(a) * 6, Math.sin(a) * 6, 4, 0, TAU); g.lineWidth = 2.5; g.strokeStyle = pal.ink; g.stroke(); g.fillStyle = i <= f ? hot.main : '#fff8'; g.fill(); }
+    } },
+
+    // 火球（朝右，循環）
+    fireball: { w: 130, h: 70, ox: 95, oy: 35, n: 6, fps: 20, loop: true, draw(g, u, f, pal) {
+      const j = (i, m) => (r(i, f) - 0.5) * m, tail = (k) => [[6, -21 * k], [-20 + j(1, 8), -23 * k], [-46 + j(2, 14), -19 * k], [-36, -9 * k], [-84 * (0.5 + k / 2) + j(3, 14), -5 + j(4, 8)], [-38, 5 * k], [-62 * (0.5 + k / 2) + j(5, 14), 15 * k], [-24, 17 * k], [6, 21 * k]];
+      halo(g, 0, 0, 34, pal.main, 0.9);
+      const body = (k) => { poly(g, tail(k)); g.moveTo(22 * k, 0); g.arc(0, 0, 22 * k, 0, -TAU, true); };
+      inked(g, pal, 5, pal.deep, () => body(1)); g.fillStyle = pal.deep; body(1); g.fill();
+      g.fillStyle = pal.main; body(0.78); g.fill(); g.fillStyle = pal.light; body(0.54); g.fill();
+      g.beginPath(); g.arc(4, 0, 8, 0, TAU); g.fillStyle = pal.core; g.fill();
+    } },
+
+    // 身上著火
+    flame: { w: 90, h: 100, ox: 45, oy: 84, n: 18, fps: 20, draw(g, u, f, pal) {
+      const k = outBack(ph(u, 0, 0.2)) * (1 - Math.pow(ph(u, 0.55, 1), 2)); if (k <= 0.02) return;
+      halo(g, 0, -24, 44, pal.main, 0.5 * k);
+      const fl = (q) => { const p = [[-26 * q, 0]]; const n = 5; for (let i = 0; i < n; i++) { const x = (-22 + 11 * i) * q, h = (30 + 30 * (1 - Math.abs(i - 2) / 2.4) + 14 * Math.sin(f * 1.3 + i * 2)) * q * k; p.push([x + 4 * Math.sin(f + i), -h]); if (i < n - 1) p.push([x + 6 * q, -h * 0.5]); } p.push([26 * q, 0], [12 * q, 7 * q], [-12 * q, 7 * q]); return p; };
+      inked(g, pal, 5, pal.deep, () => poly(g, fl(1))); g.fillStyle = pal.main; poly(g, fl(0.78)); g.fill(); g.fillStyle = pal.light; poly(g, fl(0.52)); g.fill(); g.fillStyle = pal.core; poly(g, fl(0.28)); g.fill();
+    } },
+
+    // 一片風雪掃過（橫向，貼著地面）
+    blizzard: { w: 380, h: 250, ox: 190, oy: 170, n: 30, fps: 24, draw(g, u, f, pal) {
+      const a = Math.min(ph(u, 0, 0.15), 1 - ph(u, 0.75, 1));
+      g.save(); g.scale(1, 0.45); halo(g, 0, 0, 185, pal.light, a); halo(g, 0, 0, 185, pal.main, 0.6 * a); g.restore();   // 冰藍色的光
+      for (let i = 0; i < 9; i++) {   // 風的筆觸
+        const q = ph(u, i * 0.07, i * 0.07 + 0.4); if (q <= 0 || q >= 1) continue;
+        const y = -130 + 155 * r(i, 1), x = -210 + 350 * out3(q), l = 120 * Math.sin(Math.PI * q), h = 9 * Math.sin(Math.PI * q);
+        inked(g, pal, 4, i % 2 ? pal.light : pal.core, () => { g.beginPath(); g.moveTo(x - l, y + 8); g.quadraticCurveTo(x - l * 0.3, y - h - 6, x + l * 0.35, y); g.quadraticCurveTo(x - l * 0.3, y - h * 0.1, x - l, y + 8); g.closePath(); });
+      }
+      for (let i = 0; i < 26; i++) {   // 雪花
+        const q = ph(u, 0.5 * r(i, 2), 0.5 * r(i, 2) + 0.5); if (q <= 0 || q >= 1) continue;
+        const x = -170 + 300 * r(i, 3) + 90 * q, y = -150 + 100 * r(i, 4) + 95 * q, R = (4 + 6 * r(i, 5)) * Math.sin(Math.PI * q);
+        for (const [c, w] of [[pal.ink, 4.5], [pal.core, 2]]) { g.lineWidth = w; g.strokeStyle = c; g.lineCap = 'round'; for (let k = 0; k < 3; k++) { const b = k * Math.PI / 3 + q * 3; g.beginPath(); g.moveTo(x - Math.cos(b) * R, y - Math.sin(b) * R); g.lineTo(x + Math.cos(b) * R, y + Math.sin(b) * R); g.stroke(); } }
+      }
+    } },
+
+    // 地上竄出的冰晶
+    ice: { w: 150, h: 120, ox: 75, oy: 96, n: 22, fps: 24, draw(g, u, f, pal) {
+      halo(g, 0, -16, 66, pal.main, 0.7 * (1 - ph(u, 0.5, 1)));
+      const e = ph(u, 0.72, 1);
+      for (const i of [0, 6, 1, 5, 2, 4, 3]) {
+        const d = i - 3, k = outBack(ph(u, Math.abs(d) * 0.05, Math.abs(d) * 0.05 + 0.16)) * (1 - e * e); if (k <= 0.03) continue;
+        const h = (78 - Math.abs(d) * 14) * k, w = 11 - Math.abs(d), an = d * 0.24, x = d * 13, y = 6 - Math.abs(d) * 3;
+        g.save(); g.translate(x, y); g.rotate(an);
+        inked(g, pal, 4.5, pal.main, () => poly(g, [[-w, 0], [-w * 0.8, -h * 0.72], [w * 0.1, -h], [w, -h * 0.66], [w, 0], [0, 5]]));
+        g.fillStyle = pal.core; poly(g, [[-w * 0.75, -2], [-w * 0.6, -h * 0.7], [w * 0.05, -h * 0.94], [-w * 0.05, -2]]); g.fill();
+        g.fillStyle = pal.deep; poly(g, [[w * 0.45, 0], [w * 0.4, -h * 0.76], [w * 0.95, -h * 0.64], [w * 0.95, 0]]); g.fill();
+        g.restore();
+      }
+      if (e > 0) shards(g, pal, 0, -30, e, { n: 11, R: 58, seed: 61, len: 16, w: 8, g: 20 });
+    } },
+
+    // 凍住的怪外面那塊冰（單格）
+    iceblock: { w: 76, h: 76, ox: 38, oy: 38, n: 1, fps: 1, loop: true, draw(g, u, f, pal) {
+      const p = [[-24, -20], [-10, -30], [14, -28], [27, -14], [28, 14], [16, 25], [-14, 26], [-28, 12]];
+      g.globalAlpha = 0.62; g.fillStyle = pal.main; poly(g, p); g.fill(); g.globalAlpha = 1;
+      g.lineJoin = 'round'; g.lineWidth = 4.5; g.strokeStyle = pal.ink; poly(g, p); g.stroke(); g.lineWidth = 2; g.strokeStyle = pal.light; poly(g, p.map(([x, y]) => [x * 0.88, y * 0.88])); g.stroke();
+      g.fillStyle = '#ffffffc0'; poly(g, [[-19, -14], [-9, -23], [-4, -22], [-20, -3]]); g.fill(); poly(g, [[9, 20], [22, 7], [22, 12], [15, 20]]); g.fill();
+    } },
+
+    // 治癒光圈（貼地擴散）
+    healring: { w: 400, h: 172, ox: 200, oy: 86, n: 18, fps: 24, draw(g, u, f, pal) {
+      g.scale(1, 0.42);
+      for (const d of [0, 0.25]) {
+        const q = ph(u, d, d + 0.75); if (q <= 0 || q >= 1) continue;
+        const R = 188 * out3(q), w = 26 * (1 - q);
+        g.globalAlpha = 0.4 * (1 - q); g.beginPath(); g.arc(0, 0, R, 0, TAU); g.fillStyle = pal.main; g.fill(); g.globalAlpha = 1;
+        for (const [c, k] of [[pal.ink, 1.45], [pal.main, 1], [pal.core, 0.4]]) { g.beginPath(); g.arc(0, 0, R, 0, TAU); g.lineWidth = w * k; g.strokeStyle = c; g.stroke(); }
+      }
+    } },
+
+    // 補到血的人身上冒光
+    healup: { w: 110, h: 140, ox: 55, oy: 116, n: 22, fps: 24, draw(g, u, f, pal) {
+      const a = Math.sin(Math.PI * Math.pow(u, 0.7)); halo(g, 0, -30, 54, pal.main, 0.75 * a);
+      for (let i = 0; i < 9; i++) {
+        const q = ph(u, 0.45 * r(i, 1), 0.45 * r(i, 1) + 0.55); if (q <= 0 || q >= 1) continue;
+        const x = (i / 8 - 0.5) * 82 + 5 * Math.sin(q * 7 + i), y = 12 - 100 * out3(q) * (0.6 + 0.4 * r(i, 3)), s = (6 + 6 * r(i, 4)) * Math.sin(Math.PI * Math.pow(q, 0.6));
+        if (i % 3 === 2) inked(g, pal, 3, pal.core, () => poly(g, starPts(x, y, 4, s * 0.35, s * 1.3, 0, i, 0)));
+        else { const b = s * 0.36; inked(g, pal, 3.5, i % 2 ? pal.main : pal.light, () => poly(g, [[x - b, y - s], [x + b, y - s], [x + b, y - b], [x + s, y - b], [x + s, y + b], [x + b, y + b], [x + b, y + s], [x - b, y + s], [x - b, y + b], [x - s, y + b], [x - s, y - b], [x - b, y - b]])); }
+      }
+    } },
+
+    // 緩緩飄落的羽毛
+    feathers: { w: 200, h: 210, ox: 100, oy: 185, n: 40, fps: 20, draw(g, u, f, pal) {
+      for (let i = 0; i < 9; i++) {
+        const q = ph(u, 0.4 * r(i, 1), 0.4 * r(i, 1) + 0.6); if (q <= 0 || q >= 1) continue;
+        const sw = Math.sin(q * 9 + i * 2), x = (i / 8 - 0.5) * 140 + sw * 13, y = -165 + 175 * q, k = Math.min(1, (1 - q) * 5, q * 8) * (0.8 + 0.4 * r(i, 2));
+        g.save(); g.translate(x, y); g.rotate(0.9 + sw * 0.6); g.scale(k, k);
+        inked(g, pal, 3.5, pal.core, () => { g.beginPath(); g.moveTo(-15, 0); g.quadraticCurveTo(-4, -10, 14, -4); g.quadraticCurveTo(17, 0, 13, 3); g.lineTo(5, 3); g.lineTo(3, 7); g.quadraticCurveTo(-6, 7, -15, 0); g.closePath(); });
+        g.lineWidth = 1.6; g.strokeStyle = pal.deep; g.beginPath(); g.moveTo(-20, 1); g.quadraticCurveTo(-4, 1, 10, -1); g.stroke(); g.restore();
+      }
+    } },
+
+    // 忍者、刺客的煙（消失／出現）
+    poof: { w: 130, h: 120, ox: 65, oy: 66, n: 14, fps: 24, draw(g, u, f, pal) { smoke(g, pal, 0, 0, 0.12 + 0.88 * u, { n: 8, R: 32, r: 19, seed: 71, flat: 0.9, rise: 16 }); } },
 
     // 揚起的塵土
     dust: { w: 110, h: 70, ox: 55, oy: 48, n: 12, fps: 24, draw(g, u, f, pal) { smoke(g, pal, 0, 0, u, { n: 6, R: 32, r: 14, seed: 23, up: true, flat: 0.5, rise: 8 }); } },

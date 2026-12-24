@@ -1,21 +1,40 @@
-// 泥村物語 原型：技能與普攻特效（零件在 assets/fx/，全部白色、用 tint 染成職業色）
+// 泥村物語 原型：技能與普攻特效的「編排」部分（圖由 fx-paint.js 開場時畫好；少數小零件在 assets/fx/）
 // 只管畫面：不碰任何數值。素材沒載到（直接開檔、無畫面模擬器）就整個不做事。
 // 網址加 ?fx=0 可以關掉特效（直播卡頓時用）。
 window.NV = window.NV || {};
 
-NV.FX_COLORS = {
-  novice: 0xf4e3c0,
-  guard: 0x8fc4ff, knight: 0xffd34a, warrior: 0xff5a3c,
-  archer: 0xa8e85a, ranger: 0x3fe0b8, hunter: 0xff9a2a,
-  scholar: 0xff8a3c, wizard: 0xb07aff, priest: 0xfff09a,
-  rogue: 0xd8e4f0, assassin: 0xff3a6a, ninja: 0x6a7aff,
+// 普攻的顏色跟著職業，技能的顏色跟著招式
+NV.FX_JOB_PAL = {
+  guard: 'blue', knight: 'gold', warrior: 'red', archer: 'green', ranger: 'teal', hunter: 'orange',
+  scholar: 'fire', wizard: 'violet', priest: 'holy', rogue: 'silver', assassin: 'crimson', ninja: 'indigo',
 };
-
-// 手繪描邊版（fx-paint.js）用的色盤
-NV.FX_JOB_PAL = { knight: 'gold', warrior: 'red', ranger: 'teal', hunter: 'orange', wizard: 'violet', priest: 'holy', assassin: 'crimson', ninja: 'indigo' };
+NV.FX_SKILL = {
+  // pal 色盤；travel 出手到打中（毫秒）；step 連擊時每一下的間隔；self 集氣的光畫在自己身上
+  shield: { pal: 'blue' },
+  charge: { pal: 'gold', travel: 130, self: 1 },
+  holyShield: { pal: 'gold' },
+  whirl: { pal: 'red', travel: 230 },
+  fearless: { pal: 'red', travel: 40, step: 190 },
+  powerShot: { pal: 'green', travel: 140, self: 1 },
+  volley: { pal: 'teal', travel: 160, step: 80 },
+  arrowRain: { pal: 'teal' },
+  weakShot: { pal: 'orange', travel: 130, self: 1 },
+  mark: { pal: 'orange' },
+  fireball: { pal: 'fire', travel: 280, self: 1 },
+  thunder: { pal: 'yellow', travel: 50, self: 1 },
+  blizzard: { pal: 'ice', travel: 260, self: 1 },
+  heal: { pal: 'heal', travel: 120, self: 1 },
+  holyLight: { pal: 'holy', travel: 200, self: 1 },
+  twinBlade: { pal: 'silver', travel: 40 },
+  bloodBlade: { pal: 'crimson', travel: 40, step: 120 },
+  shadowBlade: { pal: 'crimson', travel: 260 },
+  shuriken: { pal: 'silver', travel: 190, step: 80 },
+  clone: { pal: 'indigo' },
+};
 
 NV.fx = {
   on: false,
+  S: 1.25,      // 圖集解析度（1＝遊戲像素）
   load: 0,      // 目前畫面上的特效量（粗估），太多就先省掉普攻、再省掉次要特效
 
   preload(scene) {
@@ -26,137 +45,16 @@ NV.fx = {
     if (!window.SpriteFX || !scene.textures.exists(SpriteFX.KEY)) return;
     this.scene = scene;
     this.load = 0;
-    this.dimAt = 0;
     this.on = true;
     // 開場先把會用到的特效畫好，遊戲中就不會卡一下
-    const P = NV.fxPaint, need = { gold: ['charge', 'dash', 'impact', 'crack', 'slash'], red: ['charge', 'whirl', 'pop', 'slash'], teal: ['charge', 'circle', 'arrow', 'pop'],
-      orange: ['charge', 'arrow', 'impact', 'needle', 'pop'], violet: ['charge', 'circle', 'thunder', 'crack', 'pop'], holy: ['charge', 'circle', 'pillar', 'pop'],
-      crimson: ['charge', 'needle', 'impact'], indigo: ['charge', 'shuriken', 'pop', 'needle'], dust: ['dust'] };
-    this.S = 1.5;
-    for (const pal in need) for (const c of need[pal]) P.bake(scene, c, pal, this.S);
-  },
-
-  // 播一段畫好的特效，播完自己消失（循環的要自己 destroy）
-  clip(name, pal, x, y, o = {}) {
-    const c = NV.fxPaint.CLIPS[name], key = NV.fxPaint.bake(this.scene, name, pal, this.S), k = (o.scale ?? 1) / this.S;
-    const sp = this.scene.add.sprite(x, y, key, 0).setOrigin(c.ox / c.w, c.oy / c.h).setScale(o.flip ? -k : k, k).setAngle(o.angle ?? 0).setDepth(o.depth ?? 2000);
-    sp.play(key);
-    if (!c.loop) sp.once('animationcomplete', () => sp.destroy());
-    return sp;
-  },
-  // 循環特效當飛行物
-  fly(name, pal, x0, y0, x1, y1, o = {}) {
-    const sp = this.clip(name, pal, x0, y0, { ...o, angle: o.spin ? 0 : Math.atan2(y1 - y0, x1 - x0) * 180 / Math.PI });
-    this.scene.tweens.add({ targets: sp, x: x1, y: y1, duration: o.duration ?? 170, ease: o.ease || 'Quad.easeIn', onComplete: () => { sp.destroy(); if (o.onHit) o.onHit(); } });
-    return sp;
-  },
-  // 大招時四周暗一下，亮色才跳得出來（最多每 2.5 秒一次，避免一直閃）
-  dim(x, y, ms = 420) {
-    const now = this.scene.time.now;
-    if (now - this.dimAt < 2500) return;
-    this.dimAt = now;
-    const d = this.img(x, y, 'glow', 0x140a28, 1500).setScale(7, 6).setAlpha(0);
-    this.tween(d, { alpha: 0.6, duration: 130, hold: ms, yoyo: true });
-  },
-  // 被打到的怪抖一下
-  shake(m, px = 6) {
-    if (!m || !m.sprite || !m.sprite.active) return;
-    const v = { k: 1 };
-    this.scene.tweens.add({ targets: v, k: 0, duration: 260, onUpdate: () => { if (m.sprite.active) m.sprite.x = m.x + Math.sin(v.k * 30) * px * v.k; } });
-  },
-
-  // 從出手到打中要多久（傷害數字、怪物倒下跟著延後，數值不受影響）
-  TRAVEL: { charge: 130, whirl: 260, weakShot: 130, thunder: 130, holyLight: 200, bloodBlade: 60, shuriken: 190, arrowRain: 0 },
-  impactMs(sl, key) {
-    if (!this.on || !(key in this.TRAVEL)) return 0;
-    return this.hitDelay(sl, NV.art ? NV.art.skillAct(key) : 'cast') + this.TRAVEL[key];
-  },
-
-  // ---------- 手繪描邊版的招式：集氣 → 出手 → 命中 → 餘波 ----------
-  skill2(sl, key, hits, extra) {
-    const S = this.scene, pal = NV.FX_JOB_PAL[sl.job], x = sl.x, y = sl.y, act = NV.art.skillAct(key);
-    const T = this.hitDelay(sl, act), ms = [...new Set(hits)].map((m) => ({ m, x: m.x, y: m.y, foot: m.y + m.r - 4 }));
-    const t0 = ms[0], at = (t, fn) => S.time.delayedCall(t, fn);
-    if (!ms.length && !extra.revived && key !== 'arrowRain') return;
-    const flip = t0 ? t0.x < x : false, dir = flip ? -1 : 1;
-    if (['thunder', 'holyLight', 'arrowRain'].includes(key)) this.clip('circle', pal, x, y + 14, { depth: 0.5 });
-    this.clip('charge', pal, x + dir * 6, y - (key === 'thunder' || key === 'holyLight' ? 46 : 12), { scale: 0.8, depth: 1990 });
-    switch (key) {
-      case 'charge':
-        at(T, () => {
-          const d = this.clip('dash', pal, x + dir * 22, y - 6, { flip, scale: 0.9 });
-          S.tweens.add({ targets: d, x: t0.x - dir * 8, y: t0.y, duration: 130, ease: 'Quad.easeIn', onComplete: () => d.destroy() });
-          for (let i = 0; i < 3; i++) at(i * 40, () => this.clip('dust', 'dust', x + (t0.x - x) * (0.1 + i * 0.27), y + (t0.y - y) * (0.1 + i * 0.27) + 18, { depth: 1980, scale: 0.8 }));
-        });
-        at(T + 130, () => {
-          this.clip('crack', pal, t0.x, t0.foot, { depth: 0.5 });
-          this.clip('impact', pal, t0.x, t0.y, { scale: 0.95 });
-          this.shake(t0.m, 9);
-          for (let i = 0; i < 3; i++) {   // 暈眩：星星繞頭轉
-            const st = this.img(t0.x, t0.y - 34, 'star', 0xffe680, 2005).setScale(0.2), o = { a: i * 2.1 };
-            S.tweens.add({ targets: o, a: o.a + 9, duration: 1200, onUpdate: () => st.setPosition(t0.x + Math.cos(o.a) * 22, t0.y - 34 + Math.sin(o.a) * 7), onComplete: () => st.destroy() });
-          }
-        });
-        break;
-      case 'whirl': {
-        const cx = ms.reduce((a, t) => a + t.x, 0) / ms.length, cy = ms.reduce((a, t) => a + t.foot, 0) / ms.length;
-        at(T, () => {
-          const w = this.clip('whirl', pal, x, y + 14, { scale: 0.95 });
-          S.tweens.add({ targets: w, x: cx, y: cy, duration: 380, ease: 'Cubic.easeOut' });
-        });
-        ms.forEach((t, i) => at(T + 260 + i * 70, () => { this.clip('pop', pal, t.x, t.y); this.shake(t.m, 8); }));
-        break;
-      }
-      case 'arrowRain':
-        at(T, () => { for (let i = -1; i <= 1; i++) at((i + 1) * 60, () => this.fly('arrow', pal, x + i * 8, y - 20, x + i * 50, y - 230, { duration: 240, scale: 0.7 })); });
-        break;
-      case 'weakShot': {
-        const c = this.img(t0.x, t0.y, 'ring', 0xff9a2a).setScale(1.1).setAlpha(0);
-        S.tweens.add({ targets: c, alpha: 1, scale: 0.42, duration: T, ease: 'Cubic.easeIn', onComplete: () => c.destroy() });
-        at(T, () => this.fly('arrow', pal, x + dir * 20, y - 12, t0.x, t0.y, { duration: 130, scale: 1.35 }));
-        at(T + 130, () => {
-          this.clip('needle', pal, t0.x + dir * 40, t0.y, { angle: Math.atan2(t0.y - y + 12, t0.x - x) * 180 / Math.PI, scale: 1.1 });
-          this.clip('impact', pal, t0.x, t0.y, { scale: 0.95 });
-          this.shake(t0.m, 10);
-        });
-        break;
-      }
-      case 'thunder':
-        at(T - 60, () => this.dim(t0.x, t0.y));
-        ms.forEach((t, i) => at(T + i * 110, () => {
-          this.clip('thunder', pal, t.x, t.foot, { scale: ms.length > 1 ? 0.75 : 0.85, depth: 2000 + t.y / 1000 });
-          at(130, () => { this.clip('crack', pal, t.x, t.foot, { depth: 0.5, scale: 0.9 }); this.shake(t.m, 8); });
-        }));
-        break;
-      case 'holyLight': {
-        const spots = extra.revived ? [{ x: extra.revived.x, foot: extra.revived.y + 16 }] : ms;
-        at(T - 60, () => this.dim(spots[0].x, spots[0].foot, 700));
-        spots.forEach((t, i) => at(T + i * 120, () => {
-          this.clip('pillar', pal, t.x, t.foot, { scale: spots.length > 1 ? 0.62 : 0.85, depth: 2000 + t.foot / 1000 });
-          if (t.m) at(200, () => this.shake(t.m, 5));
-        }));
-        if (!extra.revived) at(T, () => SpriteFX.heal(S, x, y + 16, { color: 0xfff09a, scale: 0.75 }));
-        break;
-      }
-      case 'bloodBlade':
-        [-38, 42].forEach((a, i) => at(T + i * 120, () => { this.clip('needle', pal, t0.x, t0.y, { angle: a, flip: i === 1 }); this.shake(t0.m, 7); }));
-        at(T + 230, () => {
-          this.clip('impact', pal, t0.x, t0.y, { scale: 0.8 });
-          for (let k = 0; k < 7; k++) {   // 血珠灑落
-            const d = this.img(t0.x + NV.util.rand(-10, 10), t0.y - 6, 'drop', 0xe01848).setScale(NV.util.rand(0.2, 0.4)), dx = NV.util.rand(-60, 60);
-            S.tweens.add({ targets: d, x: d.x + dx, duration: 480 });
-            S.tweens.add({ targets: d, y: d.y - NV.util.rand(16, 36), duration: 170, ease: 'Quad.easeOut', onComplete: () => this.tween(d, { y: d.y + 80, alpha: 0, duration: 330, ease: 'Quad.easeIn' }) });
-          }
-        });
-        break;
-      case 'shuriken':
-        hits.forEach((m, i) => at(T + i * 80, () => {
-          const tx = m.x, ty = m.y + NV.util.rand(-6, 6);
-          for (const [d, a] of [[0, 1], [35, 0.45], [70, 0.2]]) at(d, () => this.fly('shuriken', pal, x, y - 14, tx, ty, { spin: true, duration: 190, ease: 'Sine.easeIn' }).setAlpha(a));
-          at(190, () => { this.clip('pop', pal, tx, ty); this.shake(m, 5); });
-        }));
-        break;
-    }
+    const need = {
+      blue: ['shield', 'slash', 'pop'], gold: ['charge', 'dash', 'impact', 'crack', 'slash', 'barrier', 'arrow', 'pop'], red: ['whirl', 'pop', 'slash', 'impact', 'crack'],
+      green: ['charge', 'arrow', 'impact', 'pop'], teal: ['arrow', 'pop'], orange: ['charge', 'arrow', 'impact', 'needle', 'pop', 'mark'],
+      fire: ['charge', 'fireball', 'impact', 'flame', 'crack', 'pop'], yellow: ['charge', 'circle', 'beam', 'pop'], ice: ['charge', 'circle', 'blizzard', 'ice', 'iceblock', 'pop'],
+      violet: ['pop'], heal: ['charge', 'healring', 'healup', 'pop'], holy: ['charge', 'circle', 'pillar', 'feathers', 'healup', 'pop'],
+      silver: ['slash', 'needle', 'shuriken', 'pop'], crimson: ['needle', 'impact', 'pop'], indigo: ['needle', 'poof', 'pop'], shadow: ['poof'], dust: ['dust'],
+    };
+    for (const pal in need) for (const c of need[pal]) NV.fxPaint.bake(scene, c, pal, this.S);
   },
 
   // 佔用額度；超過上限回傳 false（這次不畫）
@@ -173,255 +71,297 @@ NV.fx = {
     const a = SpriteKit.data.characters[NV.ART.name].animations[act];
     return a && a.hitFrame ? a.hitFrame / a.frameRate * 1000 : 0;
   },
-
-  later(ms, fn) { if (ms > 0) this.scene.time.delayedCall(ms, fn); else fn(); },
-
-  img(x, y, frame, color, depth = 2000) {
-    return this.scene.add.image(x, y, SpriteFX.KEY, frame).setTint(color).setDepth(depth);
+  // 從放技能到打中要多久、連擊間隔（傷害數字、怪物倒下跟著延後，數值不受影響）
+  impactMs(sl, key) {
+    const k = NV.FX_SKILL[key];
+    return this.on && k && k.travel ? this.hitDelay(sl, NV.art.skillAct(key)) + k.travel : 0;
   },
-  tween(target, config) { this.scene.tweens.add({ targets: target, onComplete: () => target.destroy(), ...config }); },
+  stepMs(key) { return this.on && NV.FX_SKILL[key] ? NV.FX_SKILL[key].step || 0 : 0; },
 
   // ---------- 基本零件 ----------
-  // 打中的小火花
-  spark(x, y, color, size = 0.5, frame = 'spark') {
-    const p = this.img(x, y, frame, color).setScale(size * 0.5).setAngle(NV.util.rand(-30, 30));
-    this.tween(p, { scale: size * 1.2, alpha: 0, duration: 220, ease: 'Quad.easeOut' });
-  },
+  at(ms, fn) { if (ms > 0) this.scene.time.delayedCall(ms, fn); else fn(); },
+  img(x, y, frame, color, depth = 2000) { return this.scene.add.image(x, y, SpriteFX.KEY, frame).setTint(color).setDepth(depth); },
+  tween(target, config) { return this.scene.tweens.add({ targets: target, onComplete: () => target.destroy(), ...config }); },
 
-  // 一道刀痕弧線。angle＝起始角度、sweep＝掃過角度
-  arc(x, y, color, o = {}) {
-    const s = o.scale ?? 1, dir = o.flip ? -1 : 1, from = o.angle ?? -70, sweep = o.sweep ?? 120;
-    const a = this.img(x, y, o.frame || 'slash120', color).setScale(0.6 * s * dir, 0.6 * s).setAngle(from * dir).setAlpha(o.alpha ?? 1);
-    this.scene.tweens.add({ targets: a, angle: (from + sweep) * dir, duration: o.duration ?? 180, ease: 'Cubic.easeOut' });
-    this.tween(a, { alpha: 0, delay: (o.duration ?? 180) * 0.7, duration: 130 });
+  // 播一段畫好的特效，播完自己消失（循環的要自己 destroy）
+  clip(name, pal, x, y, o = {}) {
+    const c = NV.fxPaint.CLIPS[name], key = NV.fxPaint.bake(this.scene, name, pal, this.S), k = (o.scale ?? 1) / this.S;
+    const sp = this.scene.add.sprite(x, y, key, 0).setOrigin(c.ox / c.w, c.oy / c.h).setScale((o.flip ? -k : k) * (o.sx ?? 1), k).setAngle(o.angle ?? 0).setDepth(o.depth ?? 2000);
+    if (c.n > 1 && !o.still) sp.play(key);
+    if (!c.loop && !o.keep) sp.once('animationcomplete', () => sp.destroy());
+    return sp;
   },
-
-  // 飛行物：從 (x0,y0) 飛到 (x1,y1)。kind：arrow（箭）、orb（光球）、star（手裡劍）
-  shot(x0, y0, x1, y1, kind, color, o = {}) {
-    const s = o.scale ?? 1, ang = Math.atan2(y1 - y0, x1 - x0) * 180 / Math.PI;
-    const duration = o.duration ?? 160;
-    const parts = [];
-    if (kind === 'arrow') {
-      // 深色底邊：淺色草地上才看得清楚
-      parts.push(this.img(x0, y0, 'shard', 0x2a1d12).setDisplaySize(21 * s, 58 * s).setAngle(ang + 90).setAlpha(0.75).setDepth(1999));
-      parts.push(this.img(x0, y0, 'shard', color).setDisplaySize(14 * s, 48 * s).setAngle(ang + 90));
-      parts.push(this.img(x0, y0, 'shard', 0xffffff).setDisplaySize(5 * s, 30 * s).setAngle(ang + 90).setDepth(2001));
-    } else if (kind === 'star') {
-      const p = this.img(x0, y0, 'star', color).setScale(0.55 * s);
-      this.scene.tweens.add({ targets: p, angle: 720, duration });
-      parts.push(p);
-    } else {
-      parts.push(this.img(x0, y0, 'glow', color).setScale(0.42 * s));
-      parts.push(this.img(x0, y0, 'dot', color).setScale(0.8 * s).setDepth(2001));
-      parts.push(this.img(x0, y0, 'dot', 0xffffff).setScale(0.32 * s).setDepth(2002));
-    }
-    for (const p of parts) {
-      this.scene.tweens.add({
-        targets: p, x: x1, y: y1, duration, ease: 'Sine.easeIn',
-        onComplete: () => { p.destroy(); if (p === parts[0] && o.onHit) o.onHit(); },
-      });
-    }
+  // 循環特效當飛行物
+  fly(name, pal, x0, y0, x1, y1, o = {}) {
+    const sp = this.clip(name, pal, x0, y0, { ...o, angle: o.spin ? 0 : Math.atan2(y1 - y0, x1 - x0) * 180 / Math.PI });
+    this.scene.tweens.add({ targets: sp, x: x1, y: y1, duration: o.duration ?? 170, ease: o.ease || 'Quad.easeIn', onComplete: () => { sp.destroy(); if (o.onHit) o.onHit(); } });
+    return sp;
   },
-
-  // 腳下／身上擴開的光環
-  ring(x, y, color, o = {}) {
-    const s = o.scale ?? 1, flat = o.flat ? 0.36 : 1;
-    const r = this.img(x, y, 'ring', color).setScale(0.25 * s, 0.25 * s * flat);
-    this.tween(r, { scaleX: s, scaleY: s * flat, alpha: 0, duration: o.duration ?? 420, ease: 'Cubic.easeOut' });
+  // 被打到的怪抖一下
+  shake(m, px = 6) {
+    if (!m || !m.sprite || !m.sprite.active) return;
+    const v = { k: 1 };
+    this.scene.tweens.add({ targets: v, k: 0, duration: 260, onUpdate: () => { if (m.sprite.active) m.sprite.x = m.x + Math.sin(v.k * 30) * px * v.k; } });
+  },
+  // 本體衝出去再回來（只移動畫面，座標不變）。steps：[{ x, y, ms, hold, alpha, face, go }]
+  move(sl, steps) {
+    const g = sl.gfx, S = this.scene, face = g.scaleX < 0 ? -1 : 1;
+    if (sl.fxMove) return;
+    sl.fxMove = true;
+    const next = (i) => {
+      if (!g.active) return;
+      if (i >= steps.length) { g.setPosition(0, 0).setAlpha(1); g.scaleX = Math.abs(g.scaleX) * face; sl.fxMove = false; return; }
+      const p = steps[i];
+      if (p.face) g.scaleX = Math.abs(g.scaleX) * p.face;
+      if (p.go) p.go();
+      S.tweens.add({ targets: g, x: p.x, y: p.y, alpha: p.alpha ?? 1, duration: p.ms, ease: p.ease || 'Quad.easeInOut', onComplete: () => this.at(p.hold || 0, () => next(i + 1)) });
+    };
+    next(0);
   },
 
   // ---------- 普攻（很常發生，所以小而淡） ----------
   attack(sl, m) {
     if (!this.on || !this.use(1, 30)) return;
-    const color = NV.FX_COLORS[sl.job], weapon = NV.JOBS[sl.job].weapon;
-    const x = m.x, y = m.y - 6, x0 = sl.x, y0 = sl.y - 14, flip = x < x0;
-    const pal = NV.FX_JOB_PAL[sl.job];
-    this.later(this.hitDelay(sl, 'attack'), () => {
-      if (pal && weapon === 'bow') this.fly('arrow', pal, x0, y0, x, y, { scale: 0.5, onHit: () => this.clip('pop', pal, x, y, { scale: 0.5 }) });
-      else if (pal && weapon === 'sword') this.clip('slash', pal, x, y, { flip, scale: 0.42 });
-      else if (pal && weapon === 'dagger') { this.clip('needle', pal, x, y, { angle: -35, scale: 0.4 }); this.scene.time.delayedCall(80, () => this.clip('needle', pal, x, y, { angle: 35, flip: true, scale: 0.4 })); }
-      else if (pal && weapon === 'staff') this.shot(x0, y0, x, y, 'orb', color, { scale: 0.8, duration: 200, onHit: () => this.clip('pop', pal, x, y, { scale: 0.55 }) });
-      else if (weapon === 'bow') this.shot(x0, y0, x, y, 'arrow', color, { scale: 0.75, onHit: () => this.spark(x, y, color, 0.35) });
-      else if (weapon === 'staff') this.shot(x0, y0, x, y, 'orb', color, { scale: 0.8, duration: 200, onHit: () => this.spark(x, y, color, 0.45) });
-      else if (weapon === 'sword') this.arc(x, y, color, { flip, scale: 0.6, alpha: 0.85 });
-      else if (weapon === 'dagger') {
-        this.arc(x, y - 6, color, { flip, scale: 0.42, frame: 'slash70', angle: -50 });
-        this.scene.time.delayedCall(80, () => this.arc(x, y + 6, color, { flip: !flip, scale: 0.42, frame: 'slash70', angle: -50 }));
-      } else this.spark(x, y, color, 0.4);
-    });
+    const weapon = NV.JOBS[sl.job].weapon, pal = NV.FX_JOB_PAL[sl.job], x = m.x, y = m.y - 6, flip = x < sl.x;
+    const strike = (x0, y0) => {
+      if (weapon === 'bow') this.fly('arrow', pal, x0, y0, x, y, { scale: 0.5, onHit: () => this.clip('pop', pal, x, y, { scale: 0.5 }) });
+      else if (weapon === 'sword') this.clip('slash', pal, x, y, { flip, scale: 0.42 });
+      else if (weapon === 'dagger') { this.clip('needle', pal, x, y, { angle: -35, scale: 0.4 }); this.at(80, () => this.clip('needle', pal, x, y, { angle: 35, flip: true, scale: 0.4 })); }
+      else if (weapon === 'staff') {
+        const o = this.img(x0, y0, 'glow', Phaser.Display.Color.HexStringToColor(NV.FX_PAL[pal].main).color).setScale(0.4), d = this.img(x0, y0, 'dot', 0xffffff, 2001).setScale(0.6);
+        this.scene.tweens.add({ targets: [o, d], x, y, duration: 200, ease: 'Sine.easeIn', onComplete: () => { o.destroy(); d.destroy(); this.clip('pop', pal, x, y, { scale: 0.55 }); } });
+      } else this.tween(this.img(x, y, 'spark', 0xf4e3c0).setScale(0.2), { scale: 0.5, alpha: 0, duration: 220 });
+    };
+    this.at(this.hitDelay(sl, 'attack'), () => strike(sl.x, sl.y - 14));
+    if (sl.buff('clone')) this.at(this.hitDelay(sl, 'attack') + 90, () => strike(sl.x - 30, sl.y - 6));   // 分身也揮一下
   },
 
-  // ---------- 技能 ----------
-  // hits＝這次技能打到的怪（可能重複）；extra＝{ target, allies, revived }
+  // ---------- 技能：起手 → 出手 → 命中 → 餘波 ----------
+  // hits＝這次打到的怪（連擊會重複）；extra＝{ target, allies, revived }
   skill(sl, key, hits, extra = {}) {
-    if (!this.on || !this.use(3, 90)) return;
-    if (key in this.TRAVEL && NV.art) { this.skill2(sl, key, hits, extra); return; }
-    const act = NV.art ? NV.art.skillAct(key) : 'cast';
-    const color = NV.FX_COLORS[sl.job];
-    const sx = sl.x, sy = sl.y;
-    const pts = hits.map((m) => ({ x: m.x, y: m.y, r: m.r }));
-    const targets = [...new Set(hits)].map((m) => ({ x: m.x, y: m.y, r: m.r }));
-    const first = pts[0] || extra.target;
-    const allies = (extra.allies || []).map((a) => ({ x: a.x, y: a.y }));
-    const foot = (t) => t.y + t.r - 4;          // SpriteFX 用「目標腳底」當基準
-    const flip = first ? first.x < sx : false;
-    const S = this.scene;
-    const step = (i, ms, fn) => S.time.delayedCall(i * ms, fn);
+    if (!this.on || !NV.FX_SKILL[key] || !this.use(3, 90)) return;
+    this.cast(sl, key, hits, extra, sl.x, sl.y);
+    if (sl.buff('clone') && key !== 'clone') this.at(110, () => this.cast(sl, key, hits, extra, sl.x - 30, sl.y + 8, true));
+  },
 
-    this.later(this.hitDelay(sl, act), () => {
-      switch (key) {
-        case 'shield':
-          this.ring(sx, sy, color, { scale: 0.8 });
-          this.ring(sx, sy + 14, color, { scale: 0.7, flat: true });
-          this.tween(this.img(sx, sy, 'glow', color).setScale(0.8), { scale: 1.2, alpha: 0, duration: 420 });
-          break;
-        case 'holyShield':
-          SpriteFX.heal(S, sx, sy + 16, { color, scale: 0.8 });
-          this.ring(sx, sy - 4, color, { scale: 1.1, duration: 600 });
-          break;
-        case 'charge':
-          if (!first) break;
-          for (let i = 1; i <= 4; i++) {
-            const d = this.img(sx + (first.x - sx) * i / 5, sy + (first.y - sy) * i / 5 + 8, 'smoke' + (i % 3), 0xc8b49a, 1990).setScale(0.25).setAlpha(0.7);
-            this.tween(d, { scale: 0.55, alpha: 0, delay: i * 25, duration: 340 });
+  cast(sl, key, hits, extra, x, y, isClone) {
+    const S = this.scene, K = NV.FX_SKILL[key], pal = K.pal, T = this.hitDelay(sl, NV.art.skillAct(key));
+    const Z = sl.battle && sl.battle.isBoss ? 1 : 0.82;           // 小怪戰縮小一點，才不會蓋住怪
+    const ms = [...new Set(hits)].map((m) => ({ m, x: m.x, y: m.y, foot: m.y + m.r - 4 }));
+    const t0 = ms[0] || (extra.target && { m: extra.target, x: extra.target.x, y: extra.target.y, foot: extra.target.y + extra.target.r - 4 });
+    if (!t0 && !extra.revived) return;
+    const flip = t0 ? t0.x < x : false, dir = flip ? -1 : 1, at = (t, fn) => this.at(t, fn);
+    const clip = (n, px, py, o = {}) => this.clip(n, o.pal || pal, px, py, { ...o, scale: (o.scale ?? 1) * Z });
+    const ground = { depth: 0.5 };
+    const move = (steps) => { if (!isClone) this.move(sl, steps); };
+    const magic = ['thunder', 'blizzard', 'holyLight'].includes(key);
+    if (magic) clip('circle', x, y + 14, ground);
+    if (K.self) clip('charge', x + dir * 6, y - (magic ? 40 : 12), { scale: 0.8, depth: 1990 });
+
+    switch (key) {
+      case 'shield': case 'holyShield': break;                      // 盾和光罩由 aura() 顯示
+
+      case 'charge': {
+        const dx = t0.x - x - dir * 34, dy = t0.y - y;
+        at(T, () => {
+          const d = clip('dash', x + dir * 22, y - 6, { flip });
+          S.tweens.add({ targets: d, x: t0.x - dir * 8, y: t0.y, duration: 130, ease: 'Quad.easeIn', onComplete: () => d.destroy() });
+          move([{ x: dx, y: dy, ms: 130, ease: 'Quad.easeIn', hold: 260 }, { x: 0, y: 0, ms: 280 }]);
+          for (let i = 0; i < 3; i++) at(i * 40, () => clip('dust', x + (t0.x - x) * (0.1 + i * 0.27), y + (t0.y - y) * (0.1 + i * 0.27) + 18, { pal: 'dust', depth: 1980 }));
+        });
+        at(T + 130, () => {
+          clip('crack', t0.x, t0.foot, ground); clip('impact', t0.x, t0.y); this.shake(t0.m, 9);
+          for (let i = 0; i < 3; i++) {                            // 暈眩：星星繞頭轉
+            const st = this.img(t0.x, t0.y - 30, 'star', 0xffe680, 2005).setScale(0.2), o = { a: i * 2.1 };
+            S.tweens.add({ targets: o, a: o.a + 11, duration: 1500, onUpdate: () => st.setPosition(t0.m.x + Math.cos(o.a) * 22, t0.m.y - 30 + Math.sin(o.a) * 7), onComplete: () => st.destroy() });
           }
-          SpriteFX.slash(S, first.x, foot(first), { color, flip, scale: 1.05 });
-          this.ring(first.x, first.y, color, { scale: 0.8 });
-          for (let i = -1; i <= 1; i++) {   // 暈眩星星
-            const st = this.img(first.x + i * 16, first.y - first.r - 14, 'star', color).setScale(0.22);
-            this.tween(st, { angle: 240, y: st.y - 10, alpha: 0, delay: 700, duration: 500 });
-          }
-          break;
-        case 'whirl':
-          this.arc(sx, sy, color, { frame: 'slash180', scale: 1.5, angle: -180, sweep: 360, duration: 320 });
-          this.arc(sx, sy, 0xffffff, { frame: 'slash120', scale: 1.2, angle: 0, sweep: 360, duration: 320, alpha: 0.8 });
-          targets.forEach((t) => this.arc(t.x, t.y, color, { flip, scale: 0.8 }));
-          break;
-        case 'fearless':
-          pts.forEach((t, i) => step(i, 140, () => SpriteFX.slash(S, t.x, foot(t), { color, flip: i % 2 ? !flip : flip, scale: 0.75 + i * 0.25 })));
-          break;
-        case 'powerShot':
-          if (first) this.shot(sx, sy - 14, first.x, first.y, 'arrow', color, { scale: 1.6, onHit: () => { this.spark(first.x, first.y, color, 1); this.ring(first.x, first.y, color, { scale: 0.55 }); } });
-          break;
-        case 'volley':
-          pts.forEach((t, i) => step(i, 75, () => this.shot(sx, sy - 14, t.x, t.y + NV.util.rand(-8, 8), 'arrow', color, { onHit: () => this.spark(t.x, t.y, color, 0.45) })));
-          break;
-        case 'arrowRain':
-          for (let i = -2; i <= 2; i++) step(i + 2, 40, () => this.shot(sx + i * 6, sy - 24, sx + i * 40, sy - 180, 'arrow', color, { duration: 260 }));
-          break;
-        case 'weakShot': {
-          if (!first) break;
-          const c = this.img(first.x, first.y, 'ring', color).setScale(0.9);
-          this.tween(c, { scale: 0.3, duration: 200 });
-          step(1, 180, () => this.shot(sx, sy - 14, first.x, first.y, 'arrow', color, { scale: 2, duration: 110, onHit: () => {
-            this.spark(first.x, first.y, 0xffffff, 1.3, 'cross'); this.spark(first.x, first.y, color, 1.1);
-          } }));
-          break;
-        }
-        case 'mark': {
-          const t = extra.target;
-          if (!t) break;
-          const c = this.img(t.x, t.y, 'ring', color).setScale(1.2);
-          const x = this.img(t.x, t.y, 'cross', color).setScale(0.9);
-          this.tween(c, { scale: 0.45, alpha: 0.2, duration: 550, ease: 'Cubic.easeOut' });
-          this.tween(x, { scale: 0.4, angle: 90, alpha: 0.2, duration: 550, ease: 'Cubic.easeOut' });
-          break;
-        }
-        case 'fireball':
-          targets.forEach((t) => this.shot(sx, sy - 24, t.x, t.y, 'orb', color, { scale: 1.6, duration: 260, onHit: () => SpriteFX.explosion(S, t.x, foot(t), { color, scale: 0.6 }) }));
-          break;
-        case 'thunder':
-          targets.forEach((t, i) => step(i, 90, () => SpriteFX.lightning(S, t.x, foot(t), { color, scale: 0.75 })));
-          break;
-        case 'blizzard':
-          targets.forEach((t, i) => step(i, 110, () => SpriteFX.frost(S, t.x, foot(t), { scale: 0.85 })));
-          if (targets.length) {   // 一片落雪，讓大招看得出來
-            const cx = targets[0].x, cy = targets[0].y;
-            for (let i = 0; i < 14; i++) {
-              const f = this.img(cx + NV.util.rand(-110, 110), cy - NV.util.rand(60, 170), 'snowflake', i % 2 ? 0xffffff : 0x9fdcff).setScale(NV.util.rand(0.25, 0.5));
-              this.tween(f, { x: f.x - 40, y: f.y + 120, angle: 180, alpha: 0, delay: i * 40, duration: 800 });
-            }
-          }
-          break;
-        case 'heal':
-          allies.forEach((a) => SpriteFX.heal(S, a.x, a.y + 16, { scale: 0.75 }));
-          targets.forEach((t) => this.spark(t.x, t.y, color, 0.6, 'plus'));
-          break;
-        case 'holyLight': {
-          const spots = extra.revived ? [{ x: extra.revived.x, y: extra.revived.y + 16 }] : targets.map((t) => ({ x: t.x, y: foot(t) }));
-          spots.forEach((p) => {
-            const beam = this.img(p.x, p.y, 'glow', color).setOrigin(0.5, 0.95).setDisplaySize(90, 300).setAlpha(0);
-            this.tween(beam, { alpha: 1, duration: 260, yoyo: true, hold: 180 });
-            this.ring(p.x, p.y, color, { scale: 1, flat: true, duration: 700 });
+        });
+        break;
+      }
+
+      case 'whirl': {                                               // 自己衝進怪群轉圈，再回原位
+        const cx = ms.reduce((a, t) => a + t.x, 0) / ms.length, cy = ms.reduce((a, t) => a + t.y, 0) / ms.length;
+        const spin = []; for (let i = 0; i < 6; i++) spin.push({ x: cx - x, y: cy - y, ms: 65, face: i % 2 ? 1 : -1 });
+        at(T, () => {
+          clip('dust', x, y + 18, { pal: 'dust', depth: 1980 });
+          move([{ x: cx - x, y: cy - y, ms: 150, ease: 'Quad.easeIn' }, ...spin, { x: 0, y: 0, ms: 260, face: dir }]);
+        });
+        at(T + 130, () => clip('whirl', cx, cy + 20));
+        ms.forEach((t, i) => at(T + 230 + i * 60, () => { clip('pop', t.x, t.y); this.shake(t.m, 8); }));
+        break;
+      }
+
+      case 'fearless':                                              // 一刀比一刀大，最後一刀劈裂地面
+        at(T - 60, () => move([{ x: t0.x - x - dir * 46, y: t0.y - y, ms: 100, hold: 520 }, { x: 0, y: 0, ms: 260 }]));
+        hits.forEach((m, i) => at(T + 40 + i * 190, () => {
+          const last = i === hits.length - 1;
+          clip('slash', m.x, m.y, { flip: i % 2 ? !flip : flip, scale: 0.55 + i * 0.28 }); this.shake(m, 5 + i * 3);
+          if (last) { clip('crack', m.x, m.y + m.r - 4, ground); clip('impact', m.x, m.y, { scale: 0.85 }); }
+        }));
+        break;
+
+      case 'powerShot':
+        at(T, () => this.fly('arrow', pal, x + dir * 18, y - 12, t0.x, t0.y, { duration: 140, scale: 1.15 * Z }));
+        at(T + 140, () => { clip('impact', t0.x, t0.y, { scale: 0.7 }); this.shake(t0.m, 7); });
+        break;
+
+      case 'volley':
+        hits.forEach((m, i) => at(T + i * 80, () => this.fly('arrow', pal, x + dir * 14, y - 12, m.x, m.y + NV.util.rand(-6, 6), { duration: 160, scale: 0.7 * Z, onHit: () => { clip('pop', m.x, m.y, { scale: 0.7 }); this.shake(m, 4); } })));
+        break;
+
+      case 'arrowRain':                                             // 先往天上射，落下的部分在 rain()
+        for (let i = -1; i <= 1; i++) at(T + (i + 1) * 60, () => this.fly('arrow', pal, x + i * 8, y - 20, x + i * 50, y - 260, { duration: 240, scale: 0.7 * Z }));
+        break;
+
+      case 'weakShot': {
+        const c = this.img(t0.x, t0.y, 'ring', 0xff9a2a).setScale(1.1).setAlpha(0);
+        this.tween(c, { alpha: 1, scale: 0.42, duration: Math.max(60, T), ease: 'Cubic.easeIn' });
+        at(T, () => this.fly('arrow', pal, x + dir * 20, y - 12, t0.x, t0.y, { duration: 130, scale: 1.35 * Z }));
+        at(T + 130, () => {
+          clip('needle', t0.x + dir * 40, t0.y, { angle: Math.atan2(t0.y - y + 12, t0.x - x) * 180 / Math.PI, scale: 1.1 });
+          clip('impact', t0.x, t0.y); this.shake(t0.m, 10);
+        });
+        break;
+      }
+
+      case 'mark': break;                                           // 印記掛在怪頭上，由 monster() 顯示
+
+      case 'fireball':
+        at(T, () => this.fly('fireball', pal, x + dir * 12, y - 24, t0.x, t0.y, { duration: 280, scale: 0.95 * Z, ease: 'Sine.easeIn' }));
+        at(T + 280, () => {
+          clip('crack', t0.x, t0.foot, ground); clip('impact', t0.x, t0.y, { scale: 1.1 });
+          ms.forEach((t, i) => {                                    // 燒到旁邊的怪
+            if (i) this.fly('fireball', pal, t0.x, t0.y, t.x, t.y, { duration: 130, scale: 0.45 * Z });
+            at(i ? 130 : 60, () => { clip('flame', t.x, t.foot + 2, { depth: 1995 }); this.shake(t.m, 8); if (i) clip('pop', t.x, t.y); });
           });
-          if (extra.revived) SpriteFX.heal(S, spots[0].x, spots[0].y, { color });
-          else SpriteFX.heal(S, sx, sy + 16, { color, scale: 0.75 });
-          break;
+        });
+        break;
+
+      case 'thunder': {                                             // 手上射出一道黃色雷光，貫穿一直線
+        const x0 = x + dir * 22, y0 = y - 14, far = Math.max(...ms.map((t) => Math.hypot(t.x - x0, t.y - y0))) + 70;
+        const ang = Math.atan2(ms.reduce((a, t) => a + t.y - y0, 0), ms.reduce((a, t) => a + t.x - x0, 0));
+        at(T, () => clip('beam', x0, y0, { angle: ang * 180 / Math.PI, sx: far / 400 / Z }));
+        ms.forEach((t, i) => at(T + 50 + i * 50, () => { clip('pop', t.x, t.y); this.shake(t.m, 9); }));
+        break;
+      }
+
+      case 'blizzard': {
+        const cx = ms.reduce((a, t) => a + t.x, 0) / ms.length, cy = ms.reduce((a, t) => a + t.foot, 0) / ms.length;
+        at(T - 80, () => clip('blizzard', cx, cy, { flip, scale: 1.1 }));
+        ms.forEach((t) => { t.m.fxIceAt = S.time.now + T + 420; });   // 冰塊等風雪掃到才出現
+        ms.forEach((t, i) => at(T + 260 + i * 60, () => { clip('ice', t.x, t.foot + 4, { scale: 0.8, depth: 1995 + t.y / 1e4 }); this.shake(t.m, 5); }));
+        break;
+      }
+
+      case 'heal':
+        at(T, () => clip('healring', x, y + 14, { ...ground, scale: 1.05 }));
+        (extra.allies || []).forEach((a) => at(T + 120, () => { if (a.body.active) clip('healup', a.x, a.y + 16, { depth: 1995 }); }));
+        ms.forEach((t) => at(T + 160, () => { clip('pop', t.x, t.y, { scale: 0.8 }); this.shake(t.m, 3); }));
+        break;
+
+      case 'holyLight':
+        if (extra.revived) {                                        // 光柱照著幽靈，羽毛飄落，站起來（光跟著他走）
+          const g = extra.revived, on = [clip('pillar', g.x, g.y + 16, { depth: 1 }), clip('feathers', g.x, g.y + 16)];
+          at(120, () => on.push(clip('healup', g.x, g.y + 16, { depth: 1995 })));
+          S.tweens.add({ targets: { k: 0 }, k: 1, duration: 1900, onUpdate: () => on.forEach((p) => p.active && p.setPosition(g.x, g.y + 16)) });
+        } else {
+          ms.forEach((t, i) => at(T + i * 120, () => { clip('pillar', t.x, t.foot, { scale: ms.length > 1 ? 0.75 : 1, depth: 2000 + t.foot / 1000 }); at(200, () => this.shake(t.m, 5)); }));
+          at(T, () => clip('healup', x, y + 16, { depth: 1995 }));
         }
-        case 'twinBlade':
-          pts.forEach((t, i) => step(i, 110, () => this.arc(t.x, t.y, color, { flip: i % 2 ? !flip : flip, scale: 0.8 })));
-          break;
-        case 'bloodBlade':
-          pts.forEach((t, i) => step(i, 100, () => {
-            SpriteFX.slash(S, t.x, foot(t), { color, flip: i % 2 ? !flip : flip, scale: 0.75 });
-            for (let k = 0; k < 4; k++) {
-              const d = this.img(t.x + NV.util.rand(-14, 14), t.y, 'drop', color).setScale(NV.util.rand(0.2, 0.35));
-              this.tween(d, { y: d.y + NV.util.rand(24, 44), alpha: 0, duration: 420, ease: 'Quad.easeIn' });
-            }
-          }));
-          break;
-        case 'shadowBlade':
-          if (!first) break;
-          this.arc(first.x, first.y, 0x3a1450, { frame: 'slash180', flip, scale: 1.5, angle: -110, sweep: 200, duration: 240 });
-          this.arc(first.x, first.y, color, { frame: 'slash120', flip, scale: 1.25, angle: -100, sweep: 200, duration: 240 });
-          this.spark(first.x, first.y, color, 1.4, 'cross');
-          break;
-        case 'shuriken':
-          pts.forEach((t, i) => step(i, 70, () => this.shot(sx, sy - 14, t.x, t.y + NV.util.rand(-8, 8), 'star', color, { onHit: () => this.spark(t.x, t.y, color, 0.45) })));
-          break;
-        case 'clone':
-          for (let i = 0; i < 5; i++) {
-            const p = this.img(sx - 30 + NV.util.rand(-16, 16), sy + NV.util.rand(-18, 14), 'smoke' + (i % 3), color).setScale(0.3).setAlpha(0.85);
-            this.tween(p, { scale: 0.7, alpha: 0, y: p.y - 18, duration: 520 });
+        break;
+
+      case 'twinBlade':                                             // 兩刀同時交叉
+        at(T + 40, () => { [-45, 45].forEach((a, i) => clip('needle', t0.x, t0.y, { angle: a, flip: i === 1, scale: 0.8 })); this.shake(t0.m, 6); });
+        at(T + 120, () => clip('pop', t0.x, t0.y, { scale: 0.7 }));
+        break;
+
+      case 'bloodBlade':                                            // 只在怪身上
+        [-38, 42].forEach((a, i) => at(T + 40 + i * 120, () => { clip('needle', t0.x, t0.y, { angle: a, flip: i === 1 }); this.shake(t0.m, 7); }));
+        at(T + 270, () => {
+          clip('impact', t0.x, t0.y, { scale: 0.75 });
+          for (let k = 0; k < 7; k++) {                            // 血花灑落
+            const d = this.img(t0.x + NV.util.rand(-10, 10), t0.y - 6, 'drop', 0xe01848).setScale(NV.util.rand(0.2, 0.4)), dx = NV.util.rand(-60, 60);
+            S.tweens.add({ targets: d, x: d.x + dx, duration: 480 });
+            S.tweens.add({ targets: d, y: d.y - NV.util.rand(16, 36), duration: 170, ease: 'Quad.easeOut', onComplete: () => this.tween(d, { y: d.y + 80, alpha: 0, duration: 330, ease: 'Quad.easeIn' }) });
           }
-          break;
-      }
-    });
-  },
+        });
+        break;
 
-  // 箭雨每秒一波
-  rain(sl, monsters) {
-    if (!this.on || !this.use(2, 90)) return;
-    const color = NV.FX_COLORS[sl.job], pal = NV.FX_JOB_PAL[sl.job];
-    if (pal) {
-      monsters.slice(0, 4).forEach((m, i) => {
-        for (let k = 0; k < 3; k++) {
-          const x = m.x + NV.util.rand(-24, 24), y = m.y + NV.util.rand(-4, 14);
-          this.scene.time.delayedCall(i * 50 + k * 170, () => this.fly('arrow', pal, x - 60, y - 250, x, y, { duration: 200, scale: 0.75, onHit: () => {
-            this.clip('pop', pal, x, y, { scale: 0.7 }); this.clip('dust', 'dust', x, y + 6, { scale: 0.6, depth: 1980 }); this.shake(m, 4);
-          } }));
-        }
-      });
-      return;
+      case 'shadowBlade': {                                         // 化成黑影消失，從怪背後一刀刺穿
+        const bx = t0.x + dir * 44, puff = (px, py) => clip('poof', px, py, { pal: 'shadow', scale: 0.75 });
+        at(T - 40, () => {
+          puff(x, y);
+          move([{ x: 0, y: 0, ms: 60, alpha: 0 }, { x: bx - x, y: t0.y - y, ms: 100, alpha: 0 },
+            { x: bx - x, y: t0.y - y, ms: 50, face: -dir, go: () => puff(bx, t0.y), hold: 330 }, { x: bx - x, y: t0.y - y, ms: 60, alpha: 0, go: () => puff(bx, t0.y) }, { x: 0, y: 0, ms: 40, alpha: 0 }, { x: 0, y: 0, ms: 80, face: dir }]);
+        });
+        at(T + 260, () => { clip('needle', t0.x, t0.y, { flip: !flip, scale: 1.2 }); this.shake(t0.m, 11); });
+        at(T + 320, () => clip('impact', t0.x - dir * 14, t0.y, { scale: 0.7 }));
+        break;
+      }
+
+      case 'shuriken':
+        hits.forEach((m, i) => at(T + i * 80, () => this.fly('shuriken', pal, x + dir * 10, y - 12, m.x, m.y + NV.util.rand(-6, 6), { spin: true, duration: 190, scale: 0.8, ease: 'Sine.easeIn', onHit: () => { clip('pop', m.x, m.y, { scale: 0.4 }); this.shake(m, 3); } })));
+        break;
+
+      case 'clone': clip('poof', x - 30, y + 4); break;
     }
-    monsters.slice(0, 4).forEach((m, i) => {
-      for (let k = 0; k < 2; k++) {
-        const x = m.x + NV.util.rand(-20, 20), y = m.y + NV.util.rand(-6, 12);
-        this.scene.time.delayedCall(i * 60 + k * 180, () => this.shot(x - 36, y - 170, x, y, 'arrow', color,
-          { duration: 220, onHit: () => this.spark(x, y, color, 0.3) }));
-      }
-    });
   },
 
-  // 持續型 buff 的腳下光圈（舉盾、聖盾），每幀由薯來姆呼叫
+  // 箭雨每一波：一半瞄準怪，其餘灑滿怪群周圍。回傳第一批箭落地要多久（毫秒）
+  rain(sl, monsters) {
+    if (!this.on || !monsters.length) return 0;
+    const pal = 'teal', U = NV.util, r = sl.buff('arrowRain'), wait = r.until - this.scene.gt > NV.SKILL_FX.arrowRain.dur - 0.5 ? 620 : 0;   // 第一波等箭先射上天
+    if (!this.use(4, 90)) return wait;
+    const Z = sl.battle && sl.battle.isBoss ? 1 : 0.82, xs = monsters.map((m) => m.x), ys = monsters.map((m) => m.y);
+    const drop = (t, x, y, m) => this.at(wait + t, () => this.fly('arrow', pal, x - 60, y - 250, x, y, { duration: 200, scale: 0.72 * Z, onHit: () => {
+      if (m) { this.clip('pop', pal, x, y, { scale: 0.65 * Z }); this.shake(m, 4); }
+      this.clip('dust', 'dust', x, y + 6, { scale: 0.55 * Z, depth: 1980 });
+    } }));
+    monsters.slice(0, 5).forEach((m, i) => { for (let k = 0; k < 2; k++) drop(i * 50 + k * 420, m.x + U.rand(-10, 10), m.y + U.rand(-4, 8), m); });
+    for (let i = 0; i < 9; i++) drop(60 + i * 130, U.rand(Math.min(...xs) - 50, Math.max(...xs) + 50), U.rand(Math.min(...ys) - 24, Math.max(...ys) + 34));
+    return wait + 200;
+  },
+
+  // 聖盾反擊：從光罩射出金光
+  counter(sl, m) {
+    if (!this.on || !this.use(1, 60)) return;
+    this.fly('arrow', 'gold', sl.x + (m.x < sl.x ? -30 : 30), sl.y - 6, m.x, m.y, { duration: 140, scale: 0.7, onHit: () => { this.clip('pop', 'gold', m.x, m.y, { scale: 0.6 }); this.shake(m, 4); } });
+    if (sl.fxBarrier) this.blink(sl.fxBarrier, 0.9);
+  },
+  blink(sp, base) { sp.setAlpha(1).setTintFill(0xffffff); this.scene.time.delayedCall(70, () => { if (sp.active) sp.clearTint().setAlpha(base); }); },
+  // 舉盾時被打：盾閃一下
+  blocked(sl) { if (this.on && sl.fxShield && sl.fxShield.visible) this.blink(sl.fxShield, 0.6); },
+
+  // 持續型 buff（舉盾、聖盾、分身），每幀由薯來姆呼叫
   aura(sl) {
     if (!this.on) return;
-    const color = sl.buff('regen') ? NV.FX_COLORS.knight : sl.buff('shield') ? NV.FX_COLORS.guard : null;
-    if (color === null || !sl.alive) { if (sl.fxAura) sl.fxAura.setVisible(false); return; }
-    if (!sl.fxAura) {
-      sl.fxAura = this.scene.add.image(0, 12, SpriteFX.KEY, 'ring').setDisplaySize(68, 26);
-      sl.body.addAt(sl.fxAura, 0);
+    const barrier = sl.alive && !!sl.buff('regen'), shield = sl.alive && !!sl.buff('shield'), clone = sl.alive && !!sl.buff('clone');
+    if (barrier && !sl.fxBarrier) { sl.fxBarrier = this.clip('barrier', 'gold', 0, -4); sl.gfx.add(sl.fxBarrier); sl.fxBarrier.setVisible(false); }
+    if (sl.fxBarrier && sl.fxBarrier.visible !== barrier) {
+      sl.fxBarrier.setVisible(barrier).setAlpha(0.9);
+      if (barrier) { const k = 0.95 / this.S; sl.fxBarrier.setScale(k * 0.2); this.scene.tweens.add({ targets: sl.fxBarrier, scale: k, duration: 280, ease: 'Back.easeOut' }); } else this.clip('pop', 'gold', sl.x, sl.y - 4, { scale: 0.9 });
     }
-    sl.fxAura.setVisible(true).setTint(color).setAlpha(0.6 + 0.3 * Math.sin(this.scene.rt * 8));
+    if (shield && !sl.fxShield) { sl.fxShield = this.clip('shield', 'blue', 24, 0, { keep: true, scale: 0.62 }); sl.gfx.add(sl.fxShield); sl.fxShield.setVisible(false); }
+    if (sl.fxShield && sl.fxShield.visible !== shield) {
+      sl.fxShield.setVisible(shield).setAlpha(1);
+      if (shield) { sl.fxShield.play(sl.fxShield.texture.key); this.scene.tweens.add({ targets: sl.fxShield, alpha: 0.6, delay: 500, duration: 300 }); }
+    }
+    if (sl.fxCloned && !clone) this.clip('poof', 'indigo', sl.x - 30, sl.y + 4, { scale: 0.7 });   // 分身散掉
+    sl.fxCloned = clone;
+  },
+
+  // 掛在怪身上的東西（獵殺印記、冰塊），每幀由戰鬥呼叫
+  monster(m) {
+    if (!this.on || !m.sprite.active) return;
+    if (m.marks && m.fxMarks !== m.marks) {
+      if (!m.fxMark) { m.fxMark = this.clip('mark', 'orange', 0, -m.r - 40, { still: true }); m.sprite.add(m.fxMark); }
+      m.fxMarks = m.marks;
+      const k = (m.isBoss ? 1.4 : 1) / this.S;
+      m.fxMark.setFrame(Math.min(3, m.marks) - 1).setScale(k * 2.4);
+      this.scene.tweens.add({ targets: m.fxMark, scale: k, duration: 220, ease: 'Back.easeOut' });
+    }
+    const ice = (m.iceUntil || 0) > this.scene.gt;
+    if (ice && !m.fxIce && this.scene.time.now >= (m.fxIceAt || 0)) { m.fxIce = this.clip('iceblock', 'ice', 0, 0, { scale: m.r / 17 }); m.sprite.add(m.fxIce); }
+    if (!ice && m.fxIce) { m.fxIce.destroy(); m.fxIce = null; this.clip('pop', 'ice', m.x, m.y); }
   },
 };
