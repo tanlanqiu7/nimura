@@ -48,13 +48,17 @@ NV.Slime = class {
   buildSprite() {
     const s = this.scene, U = NV.util;
     this.body = s.add.container(this.x, this.y).setDepth(this.y);
-    // 佔位圖：圓滾滾的泥巴薯
+    // 手繪動畫（art.js）；素材沒載到就用色塊占位圖
+    const useArt = !!(NV.art && NV.art.on);
+    this.art = useArt ? new NV.art.Actor(s) : null;
     this.bodyG = s.add.graphics();
     this.deco = s.add.text(0, -20, '', U.textStyle(16)).setOrigin(0.5);
-    this.gfx = s.add.container(0, 0, [this.bodyG, this.deco]);
+    this.gfx = s.add.container(0, 0, useArt ? [this.bodyG, this.art.sprite, this.deco] : [this.bodyG, this.deco]);
     // 忍者影分身：半透明的分身站在本體斜後方，動作（普攻衝刺、彈跳、轉向）每幀照抄本體。平常隱藏
     this.cloneG = s.add.graphics();
-    this.cloneGfx = s.add.container(-30, 8, [this.cloneG]).setAlpha(0.5).setVisible(false);
+    this.cloneArt = useArt ? s.add.sprite(0, NV.ART.footY, SpriteKit.KEY, this.art.sprite.frame.name)
+      .setOrigin(this.art.sprite.originX, this.art.sprite.originY).setScale(NV.ART.scale).setTint(0xb8a8ff) : null;
+    this.cloneGfx = s.add.container(-30, 8, useArt ? [this.cloneG, this.cloneArt] : [this.cloneG]).setAlpha(0.5).setVisible(false);
     this.drawBody();
     this.body.add(this.cloneGfx);
     this.body.add(this.gfx);
@@ -72,17 +76,22 @@ NV.Slime = class {
     this.icon = s.add.text(22, -26, '', U.textStyle(18)).setOrigin(0.5);
     this.body.add(this.icon);
     this.updateLabel();
-    this.bounce = s.tweens.add({
+    // 占位圖靠彈跳表示走路；手繪版有自己的 move 動畫
+    this.bounce = useArt ? { isPlaying: () => false, resume() {}, pause() {}, remove() {} } : s.tweens.add({
       targets: this.gfx, scaleY: 0.86, scaleX: 1.08, duration: 260,
       yoyo: true, repeat: -1, ease: 'Sine.easeInOut', paused: true,
     });
   }
 
+  // 播一次性動作（attack / cast / heal / buff / hit / jump / death / revive）
+  act(name) { if (this.art) this.art.play(name); }
+
   drawBody() {
     for (const g of [this.bodyG, this.cloneG]) {
       if (!g) continue;
       g.clear();
-      g.fillStyle(0x000000, 0.18).fillEllipse(0, 14, 38, 10);
+      g.fillStyle(0x000000, 0.18).fillEllipse(0, 14, this.art ? 52 : 38, 10);
+      if (this.art) continue;
       g.fillStyle(this.color, 1).fillEllipse(0, 0, 40, 32);
       if (g === this.cloneG) g.lineStyle(2, 0xb8a8ff, 1).strokeEllipse(0, 0, 40, 32);
       g.fillStyle(0xffffff, 0.25).fillEllipse(-8, -8, 14, 8);
@@ -101,6 +110,7 @@ NV.Slime = class {
     this.cloneGfx.x = -30 * dir + g.x;
     this.cloneGfx.y = 8 + g.y;
     this.cloneGfx.setScale(g.scaleX, g.scaleY);
+    if (this.cloneArt) this.cloneArt.setFrame(this.art.sprite.frame.name);
   }
 
   // 本體放技能時，分身也閃一下（表示一起放）
@@ -115,6 +125,8 @@ NV.Slime = class {
     this.skin = sk ? i : -1;
     this.color = sk ? sk.color : this.baseColor;
     this.deco.setText(sk ? sk.deco : '');
+    // 手繪版：造型先用染色表示（之後換成泥球畫的 skin）
+    if (this.art) sk ? this.art.sprite.setTint(sk.color) : this.art.sprite.clearTint();
     this.drawBody();
     if (!quiet) this.scene.floatText(this.x, this.y - 50, sk ? '換上 ' + sk.name : '換回原本的樣子', '#fff3b0');
   }
@@ -221,6 +233,9 @@ NV.Slime = class {
 
   get alive() { return !['ghost', 'ghostFloat', 'reviving'].includes(this.state); }
 
+  // 手繪版的 ghost 動畫本身已半透明，整體只再淡一點
+  get ghostAlpha() { return this.art ? 0.8 : 0.45; }
+
   // ---------- 狀態機 ----------
   setState(st) {
     const C = NV.CONFIG, U = NV.util;
@@ -287,13 +302,14 @@ NV.Slime = class {
       }
       case 'ghost':
         this.timer = C.ghostWaitSec;
-        this.body.setAlpha(0.45);
+        this.body.setAlpha(this.ghostAlpha);
+        this.act('death');
         this.icon.setText('👻');
         this.hpBar.clear();
         break;
       case 'ghostFloat': {
         const t = NV.BUILDING_DEFS.find((x) => x.key === 'temple');
-        this.body.setAlpha(0.45);
+        this.body.setAlpha(this.ghostAlpha);
         this.icon.setText('👻');
         this.path = this.exitPath();
         this.path.push({ x: t.x + U.rand(-70, 70), y: t.y + 45 + U.rand(5, 25) });
@@ -301,7 +317,7 @@ NV.Slime = class {
       }
       case 'reviving':
         this.timer = this.reviveTime();
-        this.body.setAlpha(0.45);
+        this.body.setAlpha(this.ghostAlpha);
         break;
     }
   }
@@ -436,6 +452,7 @@ NV.Slime = class {
 
     this.updateNeeds(realDt);
     this.body.setPosition(this.x, this.y).setDepth(this.y);
+    if (this.art) this.art.update(!this.alive ? 'ghost' : (moving && this.path.length ? 'move' : 'idle'), realDt);
     this.updateClone();
     if (this.state === 'fighting') this.drawHp();
   }
@@ -444,6 +461,7 @@ NV.Slime = class {
     this.hp = this.stats.maxHp * ratio;
     this.state = 'idle';   // 先脫離幽靈狀態，goOut 才會動
     this.body.setAlpha(1);
+    this.act('revive');
     this.scene.floatText(this.x, this.y - 40, '復活！', '#fff3b0');
     this.goOut();
   }
@@ -464,6 +482,7 @@ NV.Slime = class {
       this.shield -= a; dmg -= a;
     }
     this.hp -= dmg;
+    if (dmg > 0) this.act('hit');
     if (this.hp <= 0) {
       // 不滅：致命傷留 1 點血、無敵 3 秒；一場戰鬥一次、冷卻 10 分鐘（實際時間）
       if (this.has('undying') && this.battle && !this.battle.undyingUsed.has(this)
@@ -519,6 +538,7 @@ NV.Slime = class {
       this.recalcStats();
       if (this.wears(8)) { this.hp = this.stats.maxHp; this.setRbuff('record', 300); }
       this.updateLabel();
+      this.act('jump');
       this.scene.floatText(this.x, this.y - 56, 'LEVEL UP!', '#ffe066', 22);
       this.scene.log(this.name + ' 升到 Lv' + this.level + '！');
     }
