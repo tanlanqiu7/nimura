@@ -454,6 +454,7 @@ NV.Slime = class {
     this.body.setPosition(this.x, this.y).setDepth(this.y);
     if (this.art) this.art.update(!this.alive ? 'ghost' : (moving && this.path.length ? 'move' : 'idle'), realDt);
     this.updateClone();
+    if (NV.fx) NV.fx.aura(this);
     if (this.state === 'fighting') this.drawHp();
   }
 

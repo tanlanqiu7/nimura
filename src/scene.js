@@ -6,11 +6,13 @@ NV.MainScene = class extends Phaser.Scene {
 
   preload() {
     if (NV.art) NV.art.preload(this);
+    if (NV.fx) NV.fx.preload(this);
   }
 
   create() {
     const C = NV.CONFIG;
     if (NV.art) NV.art.create(this);
+    if (NV.fx) NV.fx.create(this);
     NV.scene = this;
     this.rt = 0;                  // 實際秒（受 ?speed 影響，不受 gameSpeed 影響）
     this.gt = 0;                  // 遊戲秒
@@ -195,6 +197,7 @@ NV.MainScene = class extends Phaser.Scene {
   }
 
   floatText(x, y, text, color = '#ffffff', size = 18) {
+    if (this.fxDelay) { const d = this.fxDelay; this.time.delayedCall(d, () => this.floatText(x, y, text, color, size)); return; }
     x = NV.util.clamp(x, 80, NV.CONFIG.width - 80);
     const t = this.add.text(x, y, String(text), NV.util.textStyle(size, color)).setOrigin(0.5).setDepth(8000);
     this.tweens.add({ targets: t, y: y - 36, alpha: 0, duration: 900, ease: 'Cubic.easeOut', onComplete: () => t.destroy() });
