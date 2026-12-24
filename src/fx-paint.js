@@ -347,10 +347,10 @@ NV.fxPaint = (() => {
         sh(q); if (w) { g.lineWidth = w; g.stroke(); } else g.fill();
         g.restore();
       };
-      soft(1.02, 20, pal.main, 0.7 + 0.3 * b, 12);            // 外圈散開的光
-      soft(0.94, 12, pal.light, 0.24 + 0.08 * b);            // 盾面薄霧
-      soft(0.96, 11, pal.main, 0.6, 7);                      // 柔柔的盾形邊
-      soft(0.94, 7, pal.core, 0.75 + 0.25 * b, 5);
+      soft(1.02, 20, pal.main, 0.75 + 0.25 * b, 14);            // 外圈散開的光
+      soft(0.94, 12, pal.light, 0.27 + 0.08 * b);            // 盾面薄霧
+      soft(0.96, 11, pal.main, 0.7, 8);                      // 柔柔的盾形邊
+      soft(0.94, 7, pal.core, 0.8 + 0.2 * b, 5.5);
       for (let i = 0; i < 5; i++) {                          // 盾裡緩緩飄動的光霧
         const a = u * TAU + i * 1.26; halo(g, Math.cos(i * 2.4) * 17 + Math.sin(a) * 6, Math.sin(i * 2.4) * 19 - 3 + Math.cos(a) * 5, 17, pal.core, 0.16 + 0.1 * Math.sin(a + i));
       }

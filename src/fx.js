@@ -328,7 +328,7 @@ NV.fx = {
   counter(sl, m) {
     if (!this.on || !this.use(1, 60)) return;
     this.fly('arrow', 'gold', sl.x + (m.x < sl.x ? -30 : 30), sl.y - 6, m.x, m.y, { duration: 140, scale: 0.7, onHit: () => { this.clip('pop', 'gold', m.x, m.y, { scale: 0.6 }); this.shake(m, 4); } });
-    if (sl.fxBarrier) this.blink(sl.fxBarrier, 0.9);
+    if (sl.fxBarrier) this.blink(sl.fxBarrier, 1);
   },
   blink(sp, base) { sp.setAlpha(1).setTintFill(0xffffff); this.scene.time.delayedCall(70, () => { if (sp.active) sp.clearTint().setAlpha(base); }); },
   // 舉盾時被打：盾閃一下
@@ -340,7 +340,7 @@ NV.fx = {
     const barrier = sl.alive && !!sl.buff('regen'), shield = sl.alive && !!sl.buff('shield'), clone = sl.alive && !!sl.buff('clone');
     if (barrier && !sl.fxBarrier) { sl.fxBarrier = this.clip('barrier', 'gold', 0, -4); sl.gfx.add(sl.fxBarrier); sl.fxBarrier.setVisible(false); }
     if (sl.fxBarrier && sl.fxBarrier.visible !== barrier) {
-      sl.fxBarrier.setVisible(barrier).setAlpha(0.9);
+      sl.fxBarrier.setVisible(barrier).setAlpha(1);
       if (barrier) { const k = 0.95 / this.S; sl.fxBarrier.setScale(k * 0.2); this.scene.tweens.add({ targets: sl.fxBarrier, scale: k, duration: 280, ease: 'Back.easeOut' }); } else this.clip('pop', 'gold', sl.x, sl.y - 4, { scale: 0.9 });
     }
     if (shield && !sl.fxShield) { sl.fxShield = this.clip('shield', 'blue', 24, 0, { keep: true, scale: 0.62 }); sl.gfx.add(sl.fxShield); sl.fxShield.setVisible(false); }
