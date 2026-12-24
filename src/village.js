@@ -123,6 +123,12 @@ NV.Village = class {
     if (!s.add) return;
     if (this.statueSpr) this.statueSpr.destroy();
     const st = this.statueStage(), max = C.statueSteps.length;
+    if (NV.sceneArt && NV.sceneArt.on) {
+      const lo = st ? this.statueNeed(st) : 0;
+      const r = st < max ? U.clamp((this.statueGold - lo) / (this.statueNeed(st + 1) - lo), 0, 1) : null;
+      this.statueSpr = NV.sceneArt.statue(s, p, st, max, r);
+      return;
+    }
     const g = s.add.graphics();
     g.fillStyle(0x000000, 0.2).fillEllipse(4, 34, 110, 26);
     g.fillStyle(0x9a8a70, 1).fillRoundedRect(-48, 14, 96, 26, 6);                 // 台座
@@ -141,7 +147,7 @@ NV.Village = class {
       bar.fillStyle(0xffd34a, 1).fillRect(-39, 45, 78 * r, 5);
       parts.push(bar);
     }
-    this.statueSpr = s.add.container(p.x, p.y, parts).setDepth(-42);
+    this.statueSpr = s.add.container(p.x, p.y, parts).setDepth(p.y + 22);
   }
 
   addMaterial(key, n, sl) {
@@ -279,6 +285,7 @@ NV.Village = class {
     const used = new Set(Object.values(this.lots));
     NV.EMPTY_LOTS.forEach((p, i) => {
       if (used.has(i)) return;
+      if (NV.sceneArt && NV.sceneArt.on) { this.lotGfx.push(...NV.sceneArt.lot(s, p)); return; }
       const g = s.add.graphics().setDepth(-45);
       g.lineStyle(3, 0xd8c4a0, 0.6).strokeRoundedRect(p.x - 70, p.y - 38, 140, 76, 12);
       const t = s.add.text(p.x, p.y, '空地', U.textStyle(18, '#d8c4a0')).setOrigin(0.5).setDepth(-40).setAlpha(0.7);
@@ -291,12 +298,14 @@ NV.Village = class {
     const p = this.posOf(key);
     if (!p) return;
     if (this.sprites[key]) this.sprites[key].destroy();
+    const lv = this.level(key);
+    const shown = key === 'food' && lv >= 2 ? '餐廳' : d.name;   // 小吃攤 2 級起變餐廳
+    const drawn = NV.sceneArt && NV.sceneArt.on && NV.sceneArt.building(s, d, lv, p, shown);
+    if (drawn) { this.sprites[key] = drawn; this.drawLots(); return; }
     const g = s.add.graphics();
     g.fillStyle(0x000000, 0.2).fillRoundedRect(-p.w / 2 + 6, -p.h / 2 + 8, p.w, p.h, 14);
     g.fillStyle(d.color, 1).fillRoundedRect(-p.w / 2, -p.h / 2, p.w, p.h, 14);
     g.lineStyle(4, 0x2a1d12, 0.8).strokeRoundedRect(-p.w / 2, -p.h / 2, p.w, p.h, 14);
-    const lv = this.level(key);
-    const shown = key === 'food' && lv >= 2 ? '餐廳' : d.name;   // 小吃攤 2 級起變餐廳
     const name = s.add.text(0, d.max > 1 ? -8 : 0, shown, U.textStyle(22, '#3a2818', { stroke: '#fff6e0', strokeThickness: 4 })).setOrigin(0.5);
     const parts = [g, name];
     if (d.max > 1) parts.push(s.add.text(0, 20, 'Lv' + lv, U.textStyle(16, '#3a2818', { stroke: '#fff6e0', strokeThickness: 3 })).setOrigin(0.5));

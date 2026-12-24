@@ -62,10 +62,10 @@ NV.ZONES = [
 // 各級效果在 data3.js 的 NV.BUILD_FX
 NV.BUILDING_DEFS = [
   { key: 'temple',     name: '神殿',     start: 1, max: 4, vote: true,  color: 0xf2ead8, x: 960,  y: 110, w: 190, h: 90, boss: 'dice' },
-  { key: 'inn',        name: '旅店',     start: 1, max: 4, vote: true,  color: 0xd9a66b, x: 790,  y: 225, boss: 'batter' },
-  { key: 'food',       name: '小吃攤',   start: 1, max: 4, vote: true,  color: 0xe7b85c, x: 1130, y: 225, boss: 'batter' },
-  { key: 'potion',     name: '藥水鋪',   start: 1, max: 4, vote: true,  color: 0x9bc7d8, x: 790,  y: 340, boss: 'shell' },
-  { key: 'smithy',     name: '鍛造屋',   start: 1, max: 4, vote: true,  color: 0xa7a7a7, x: 1130, y: 340, boss: 'shell' },
+  { key: 'inn',        name: '旅店',     start: 1, max: 4, vote: true,  color: 0xd9a66b, x: 745,  y: 218, boss: 'batter' },
+  { key: 'food',       name: '小吃攤',   start: 1, max: 4, vote: true,  color: 0xe7b85c, x: 1175, y: 218, boss: 'batter' },
+  { key: 'potion',     name: '藥水鋪',   start: 1, max: 4, vote: true,  color: 0x9bc7d8, x: 745,  y: 326, boss: 'shell' },
+  { key: 'smithy',     name: '鍛造屋',   start: 1, max: 4, vote: true,  color: 0xa7a7a7, x: 1175, y: 326, boss: 'shell' },
   { key: 'training',   name: '訓練場',   start: 1, max: 4, vote: true,  color: 0xc9b48a, x: 960,  y: 570, w: 190, boss: 'batter' },
   { key: 'watchtower', name: '瞭望塔',   start: 0, max: 2, vote: true,  color: 0xb7c9a8, discount1: 0.7 },
   { key: 'altar',      name: '召喚祭壇', start: 0, max: 4, vote: true,  color: 0xc98a8a, boss: 'dice' },
@@ -78,9 +78,11 @@ NV.BUILDING_DEFS = [
 
 // 投票建築的空地（依蓋好的順序填入）
 NV.EMPTY_LOTS = [
-  { x: 960, y: 225 }, { x: 790, y: 110 }, { x: 790, y: 455 }, { x: 960, y: 455 },
-  { x: 1130, y: 455 }, { x: 790, y: 570 }, { x: 1130, y: 570 },
+  { x: 960, y: 218 }, { x: 745, y: 110 }, { x: 745, y: 460 }, { x: 1175, y: 110 },
+  { x: 1175, y: 460 }, { x: 745, y: 570 }, { x: 1175, y: 570 },
 ];
+// 村內道路：兩條直街、一條橫街（接左右出口）、南邊一條（接下方出口）。薯來姆在村裡沿路走
+NV.STREETS = { x: [852, 1068], y: 380, south: 636 };
 // 王之雕像：開局就在村子中央（捐金幣升階，見 village.js）
 NV.STATUE = { x: 960, y: 335 };
 

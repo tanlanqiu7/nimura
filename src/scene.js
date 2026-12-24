@@ -6,6 +6,7 @@ NV.MainScene = class extends Phaser.Scene {
 
   preload() {
     if (NV.art) NV.art.preload(this);
+    if (NV.sceneArt) NV.sceneArt.preload(this);
     if (NV.fx) NV.fx.preload(this);
     if (NV.mobArt) NV.mobArt.preload(this);
   }
@@ -13,6 +14,7 @@ NV.MainScene = class extends Phaser.Scene {
   create() {
     const C = NV.CONFIG;
     if (NV.art) NV.art.create(this);
+    if (NV.sceneArt) NV.sceneArt.create(this);
     if (NV.fx) NV.fx.create(this);
     if (NV.mobArt) NV.mobArt.create(this);
     NV.scene = this;
@@ -51,6 +53,8 @@ NV.MainScene = class extends Phaser.Scene {
 
   // ---------- 地圖 ----------
   drawMap() {
+    if (NV.sceneArt && NV.sceneArt.on) { NV.sceneArt.drawMap(this); return; }
+    // 以下是圖沒載到時的色塊備援
     const C = NV.CONFIG, U = NV.util;
     const g = this.add.graphics().setDepth(-100);
     g.fillStyle(0x5a4632, 1).fillRect(0, 0, C.width, C.height);
@@ -90,7 +94,8 @@ NV.MainScene = class extends Phaser.Scene {
     const z = NV.ZONES[id - 1];
     if (z.unlocked) return;
     z.unlocked = true;
-    (z.lockObjs || []).forEach((o) => o.destroy());
+    if (NV.sceneArt && NV.sceneArt.on) NV.sceneArt.openZone(this, z, announce);
+    else (z.lockObjs || []).forEach((o) => o.destroy());
     z.lockObjs = null;
     if (announce) this.banner2('🗺 ' + z.name + ' 開放了！打 !打 ' + id + ' 前往', 6);
   }
