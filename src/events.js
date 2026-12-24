@@ -33,7 +33,8 @@ NV.EventFight = class extends NV.Battle {
     if (m.dead) return;
     m.dead = true;
     this.killed++;
-    this.scene.tweens.add({ targets: m.sprite, alpha: 0, scale: 0.4, duration: 300, onComplete: () => m.sprite.destroy() });
+    if (m.art) m.art.die(this.scene.fxDelay);
+    else this.scene.tweens.add({ targets: m.sprite, alpha: 0, scale: 0.4, duration: 300, onComplete: () => m.sprite.destroy() });
   }
 
   finish(won) { if (won) this.conclude(true); }
@@ -70,6 +71,7 @@ NV.EventManager = class {
   update() {
     const s = this.scene;
     if (this.cur && s.rt >= this.cur.endAt && !this.cur.fight) this.end();
+    if (NV.mobArt) NV.mobArt.merchant(s, !!this.cur && this.cur.def.key === 'merchant');
     if (this.cur || s.boss) return;
     if (s.rt >= this.nextAt && s.slimes.size) this.startRandom();
   }

@@ -77,15 +77,18 @@ NV.Battle = class {
       x: opts.x || this.x + 50 + (i % 2) * 44, y: opts.y || this.y - 30 + (i % 4) * 22,
       marks: 0, hitBy: new Set(), dots: [], frozenUntil: 0, isBoss: !!opts.isBoss, r: opts.r || 17,
     };
+    m.art = NV.mobArt ? NV.mobArt.actor(s, m) : null;               // 手繪動畫；沒有圖就畫圓形色塊
     const g = s.add.graphics();
     g.fillStyle(0x000000, 0.18).fillEllipse(0, m.r - 3, m.r * 2.1, m.r * 0.6);
-    g.fillStyle(kind.color, 1).fillCircle(0, 0, m.r);
-    g.lineStyle(3, 0x2a1d12, 1).strokeCircle(0, 0, m.r);
-    g.fillStyle(0x2a1d12, 1).fillCircle(-m.r * 0.35, -2, 3).fillCircle(m.r * 0.35, -2, 3);
-    const label = s.add.text(0, -m.r - 7, (opts.label || kind.name) + ' Lv' + lv,
+    if (!m.art) {
+      g.fillStyle(kind.color, 1).fillCircle(0, 0, m.r);
+      g.lineStyle(3, 0x2a1d12, 1).strokeCircle(0, 0, m.r);
+      g.fillStyle(0x2a1d12, 1).fillCircle(-m.r * 0.35, -2, 3).fillCircle(m.r * 0.35, -2, 3);
+    }
+    const label = s.add.text(0, m.art ? -m.art.top : -m.r - 7, (opts.label || kind.name) + ' Lv' + lv,
       NV.util.textStyle(m.isBoss ? 20 : 13, m.isBoss ? '#ffd27a' : '#ffd9c0')).setOrigin(0.5, 1);
     const bar = s.add.graphics();
-    m.sprite = s.add.container(m.x, m.y, [g, label, bar]).setDepth(m.y).setScale(0.1);
+    m.sprite = s.add.container(m.x, m.y, m.art ? [g, m.art.sprite, label, bar] : [g, label, bar]).setDepth(m.y).setScale(0.1);
     m.bar = bar;
     s.tweens.add({ targets: m.sprite, scale: 1, duration: 350, ease: 'Back.easeOut' });
     this.monsters.push(m);
@@ -97,8 +100,8 @@ NV.Battle = class {
     if (m.isBoss) return;
     const r = Math.max(0, m.hp / m.maxHp);
     m.bar.clear();
-    m.bar.fillStyle(0x2a1d12, 0.8).fillRect(-18, 20, 36, 5);
-    m.bar.fillStyle(0xe8604a, 1).fillRect(-17, 21, 34 * r, 3);
+    m.bar.fillStyle(0x2a1d12, 0.8).fillRect(-18, m.r + 3, 36, 5);
+    m.bar.fillStyle(0xe8604a, 1).fillRect(-17, m.r + 4, 34 * r, 3);
   }
 
   get aliveMonsters() { return this.monsters.filter((m) => m.hp > 0); }
@@ -200,6 +203,7 @@ NV.Battle = class {
     s.floatText(m.x + U.rand(-10, 10), m.y - 20, crit ? dmg + '!' : dmg, crit ? '#ffe066' : '#ffffff', crit ? 19 : 16);
     this.drawMonster(m);
     if (m.hp <= 0) this.killMonster(m, sl);
+    else if (m.art) m.art.flinch();
     return dmg;
   }
 
@@ -459,6 +463,8 @@ NV.Battle = class {
       }
     }
 
+    this.aliveMonsters.forEach((m) => { if (m.art) m.art.update(m.goal ? m.goal.x - m.x : null, ready.length && !m.passive ? m.timer : Infinity); });
+
     // 怪物攻擊（承傷也算貢獻）
     for (const m of this.aliveMonsters) {
       if (m.isBoss || m.passive) continue;
@@ -474,7 +480,7 @@ NV.Battle = class {
       if (m.chaseSl && t !== m.chaseSl && m.home) { m.chaseSl = null; m.goal = m.home; continue; }
       m.timer = m.atkInterval * U.rand(0.9, 1.1);
       if (this.kite(t)) { this.chase(m, t); continue; }
-      s.tweens.add({ targets: m.sprite, x: m.x - 12, duration: 90, yoyo: true });
+      if (!m.art) s.tweens.add({ targets: m.sprite, x: m.x - 12, duration: 90, yoyo: true });
       this.hurt(t, m.atk, m);
     }
 
@@ -560,7 +566,8 @@ NV.Battle = class {
     const s = this.scene, C = NV.CONFIG, U = NV.util;
     if (m.dead) return;
     m.dead = true;
-    s.tweens.add({ targets: m.sprite, alpha: 0, scale: 0.4, duration: 300, delay: s.fxDelay || 0, onComplete: () => m.sprite.destroy() });
+    if (m.art) m.art.die(s.fxDelay);
+    else s.tweens.add({ targets: m.sprite, alpha: 0, scale: 0.4, duration: 300, delay: s.fxDelay || 0, onComplete: () => m.sprite.destroy() });
     if (m.noReward) return;
     // 經驗按貢獻分，多人加成每人 +10%，上限 +30%
     const members = this.members;
