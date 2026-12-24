@@ -173,6 +173,7 @@ NV.Battle = class {
   hit(sl, m, mult, opts = {}) {
     if (!m || m.hp <= 0) return 0;
     const U = NV.util, s = this.scene;
+    if (opts.skill && this.fxHits) this.fxHits.push(m);             // 給技能特效用
     // 命中（近視、濃霧）
     if (Math.random() > sl.hitChance()) { s.floatText(m.x, m.y - 20, 'Miss', '#c8c8c8', 14); return 0; }
     let dmg = this.effAtk(sl, m) * mult * U.rand(0.9, 1.1) - m.def * 0.5;
@@ -279,18 +280,28 @@ NV.Battle = class {
     for (const sk of sl.skills) {
       if (sk.passive || (sl.cds[sk.key] || 0) > now) continue;
       if (!this.aliveMonsters.length) return;
-      if (!this.cast(sl, sk.key)) continue;
+      const target = this.pickTarget();
+      if (!this.castFx(sl, sk.key, target)) continue;
       sl.cds[sk.key] = now + sk.cd;
       if (NV.art) sl.act(NV.art.skillAct(sk.key));
       if (sl.wears(16)) sl.buffs.lamp = { until: now + 5 };          // 雷火冥燈
       this.scene.floatText(sl.x, sl.y - 48, sk.name, '#ffd0ff', 15);
       if (sl.buff('clone') && sk.key !== 'clone') sl.cloneFlash();   // 影分身期間，分身跟著放技能（畫面）
       if (sl.has('resonance') && Math.random() < NV.SKILL_FX.resonance.chance) {
-        this.cast(sl, sk.key);
+        this.castFx(sl, sk.key, this.pickTarget());
         this.scene.floatText(sl.x, sl.y - 64, '共鳴！', '#ffd0ff', 14);
       }
       return;   // 一次只放一個技能
     }
+  }
+
+  // 放技能＋特效：cast 期間記下打到哪些怪
+  castFx(sl, key, target) {
+    this.fxHits = []; this.fxRevived = null;
+    const ok = this.cast(sl, key);
+    if (ok && NV.fx) NV.fx.skill(sl, key, this.fxHits, { target, allies: key === 'heal' ? this.members : null, revived: this.fxRevived });
+    this.fxHits = null;
+    return ok;
   }
 
   // 回傳 true 表示有放出去（條件不符就不進冷卻）
@@ -345,6 +356,7 @@ NV.Battle = class {
       case 'holyLight': {
         const ghost = [...this.scene.slimes.values()].find((x) => x.state === 'ghost' && this.scene.zoneAt(x) === this.zone.id);
         if (ghost) {
+          this.fxRevived = { x: ghost.x, y: ghost.y };
           ghost.revive(FX.holyLight.hp);
           this.st(sl).heal += ghost.stats.maxHp * FX.holyLight.hp;
           this.scene.floatText(ghost.x, ghost.y - 60, '聖光！', '#fff3b0', 20);
@@ -400,6 +412,7 @@ NV.Battle = class {
       const r = sl.buff('arrowRain');
       if (r && r.next <= now) {
         r.next = now + 1;
+        if (NV.fx) NV.fx.rain(sl, this.aliveMonsters);
         this.aliveMonsters.forEach((m) => this.hit(sl, m, NV.SKILL_FX.arrowRain.mul, { skill: 1 }));
       }
       const g = sl.buff('regen');
@@ -431,6 +444,7 @@ NV.Battle = class {
       if (!target) break;
       s.tweens.add({ targets: sl.gfx, x: 10, duration: 80, yoyo: true });
       sl.act('attack');
+      if (NV.fx) NV.fx.attack(sl, target);
       this.hit(sl, target, 1);
       this.quickShot(sl);
       if (sl.wears(14) && Math.random() < 0.1) {                    // 燈籠果
