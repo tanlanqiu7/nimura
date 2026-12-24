@@ -298,7 +298,9 @@ NV.Battle = class {
   // 放技能＋特效：cast 期間記下打到哪些怪
   castFx(sl, key, target) {
     this.fxHits = []; this.fxRevived = null;
+    this.scene.fxDelay = NV.fx ? NV.fx.impactMs(sl, key) : 0;       // 傷害數字等特效打中才跳（只影響畫面）
     const ok = this.cast(sl, key);
+    this.scene.fxDelay = 0;
     if (ok && NV.fx) NV.fx.skill(sl, key, this.fxHits, { target, allies: key === 'heal' ? this.members : null, revived: this.fxRevived });
     this.fxHits = null;
     return ok;
@@ -315,7 +317,7 @@ NV.Battle = class {
         sl.buffs.shield = { until: now + FX.shield.dur }; return true;
       case 'charge': {
         const m = this.aliveMonsters.reduce((a, b) => (b.hp > a.hp ? b : a));
-        this.scene.tweens.add({ targets: sl.gfx, x: Math.max(0, m.x - sl.x - 20), duration: 120, yoyo: true });
+        this.scene.tweens.add({ targets: sl.gfx, x: Math.max(0, m.x - sl.x - 20), duration: 120, yoyo: true, delay: Math.max(0, (this.scene.fxDelay || 0) - 130) });
         this.hit(sl, m, FX.charge.mul, { skill: 1 });
         if (m.hp > 0) { this.creditStun(sl, m, now + FX.charge.stun); m.frozenUntil = Math.max(m.frozenUntil, now + FX.charge.stun); }
         return true;
@@ -553,7 +555,7 @@ NV.Battle = class {
     const s = this.scene, C = NV.CONFIG, U = NV.util;
     if (m.dead) return;
     m.dead = true;
-    s.tweens.add({ targets: m.sprite, alpha: 0, scale: 0.4, duration: 300, onComplete: () => m.sprite.destroy() });
+    s.tweens.add({ targets: m.sprite, alpha: 0, scale: 0.4, duration: 300, delay: s.fxDelay || 0, onComplete: () => m.sprite.destroy() });
     if (m.noReward) return;
     // 經驗按貢獻分，多人加成每人 +10%，上限 +30%
     const members = this.members;
