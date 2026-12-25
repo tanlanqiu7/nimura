@@ -5,6 +5,7 @@ const dice = (g, x, y, s = 1, tilt = 0) => {   // 聖王冥言骰
   oval(g, 0, 0, 2.4 * s, 2.4 * s, '#c02626', 0); g.restore();
 };
 const flame = (g, x, y, s = 1, a = '#ff9a3a', b = '#ffe07a') => {
+  lamp(g, x, y - 10 * s, 30 * s, (k) => flame(k, x, y, s, a, b), a === '#ff9a3a' ? '255,160,70' : '186,130,255');
   poly(g, [[x - 7 * s, y], [x - 8 * s, y - 9 * s], [x - 3 * s, y - 12 * s], [x, y - 23 * s], [x + 5 * s, y - 13 * s], [x + 8 * s, y - 8 * s], [x + 6 * s, y]], a, 2.4);
   smooth(g, [[x - 3.5 * s, y - 1], [x - 3 * s, y - 7 * s], [x, y - 12 * s], [x + 3.5 * s, y - 6 * s], [x + 3 * s, y - 1]], true); paint(g, b, 0);
 };
@@ -27,7 +28,7 @@ const target = (g, x, y, r) => { line(g, [[x - r * 0.7, y], [x, y - r * 2]], 3);
 const sword = (g, x, y, h, c = '#cfd8dc') => { poly(g, [[x - 2.6, y - 9], [x - 2.6, y - h + 5], [x, y - h], [x + 2.6, y - h + 5], [x + 2.6, y - 9]], c, 2); line(g, [[x - 6, y - 9], [x + 6, y - 9]], 3); line(g, [[x, y - 8], [x, y]], 3.4, '#8a5a34'); };
 const shieldPic = (g, x, y, s, c = '#c9503f') => { poly(g, [[x - 12 * s, y - 12 * s], [x, y - 15 * s], [x + 12 * s, y - 12 * s], [x + 11 * s, y + 3 * s], [x, y + 15 * s], [x - 11 * s, y + 3 * s]], c, 2.8); line(g, [[x, y - 12 * s], [x, y + 11 * s]], 2.4, '#ffd98a'); line(g, [[x - 9 * s, y - 2 * s], [x + 9 * s, y - 2 * s]], 2.4, '#ffd98a'); };
 const dome = (g, x, y, rx, ry, c) => { const p = []; for (let i = 0; i <= 14; i++) { const a = Math.PI + i / 14 * Math.PI; p.push([x + Math.cos(a) * rx, y + Math.sin(a) * ry]); } p.push([x + rx, y + 3], [x - rx, y + 3]); smooth(g, p, true); paint(g, c, LW); };
-const crystalBall = (g, x, y, r, glow) => { if (glow) oval(g, x, y, r * 1.35, r * 1.35, '#e3c8ff', 0); oval(g, x, y, r, r, '#a9dcee', 2.6); curve(g, [[x - r * 0.6, y - r * 0.1], [x - r * 0.45, y - r * 0.5], [x - r * 0.1, y - r * 0.65]], 2.2, '#ffffff'); poly(g, [[x - r * 0.7, y + r * 1.35], [x - r * 0.5, y + r * 0.8], [x + r * 0.5, y + r * 0.8], [x + r * 0.7, y + r * 1.35]], '#e0b040', 2.4); };
+const crystalBall = (g, x, y, r, glow) => { lamp(g, x, y, r * 3, (k) => crystalBall(k, x, y, r, true), '196,160,255'); if (glow) oval(g, x, y, r * 1.35, r * 1.35, '#e3c8ff', 0); oval(g, x, y, r, r, '#a9dcee', 2.6); curve(g, [[x - r * 0.6, y - r * 0.1], [x - r * 0.45, y - r * 0.5], [x - r * 0.1, y - r * 0.65]], 2.2, '#ffffff'); poly(g, [[x - r * 0.7, y + r * 1.35], [x - r * 0.5, y + r * 0.8], [x + r * 0.5, y + r * 0.8], [x + r * 0.7, y + r * 1.35]], '#e0b040', 2.4); };
 const rockBlock = (g, x, y, w, h, c = '#a9a4a0') => poly(g, [[x - w / 2, y], [x - w / 2 + 2, y - h * 0.8], [x - w * 0.2, y - h], [x + w * 0.3, y - h * 0.94], [x + w / 2, y - h * 0.7], [x + w / 2, y]], c, 2.8);
 const bamboo = (g, x1, x2, y, h) => { const n = Math.round((x2 - x1) / 9); for (let i = 0; i <= n; i++) { const x = x1 + (x2 - x1) * i / n, k = h + (i % 2) * 4; box(g, x - 4, y - k, 8, k, i % 2 ? '#a9bf62' : '#95ae52', 2.2); } line(g, [[x1 - 5, y - h * 0.55], [x2 + 5, y - h * 0.55]], 3.6, '#7a5636'); };
 
@@ -42,11 +43,12 @@ Object.assign(BUILDINGS, {
       const x = s * W * 0.5; poly(g, [[x - 7, -19], [x - 7, -34], [x, -42], [x + 7, -34], [x + 7, -19]], '#7cc4e0', 2.4);
       if (lv >= 2) { g.fillStyle = '#f59ab8'; g.fillRect(x - 5.5, -26, 11, 6); g.fillStyle = '#ffd257'; g.fillRect(x - 5.5, -34, 11, 7); line(g, [[x - 6, -26], [x + 6, -26]], 1.5); line(g, [[x - 6, -34], [x + 6, -34]], 1.5); }
       line(g, [[x, -20], [x, -40]], 1.5);
+      litArea(g, x, -29, 5.6, 9, 20, true);
     }
     for (const x of [-W + 6, -W * 0.27, W * 0.27, W - 6]) column(g, x, -14, H, 9);
     box(g, -W - 3, -14 - H - 8, W * 2 + 6, 9, lv >= 3 ? '#ffd968' : '#fbf8f0');
     poly(g, [[-W - 8, -21 - H], [0, -22 - H - R], [W + 8, -21 - H]], '#fbf8f0');
-    const cy = -22 - H - R * 0.36; oval(g, 0, cy, 9, 8.5, '#ffd257', 2.4);
+    const cy = -22 - H - R * 0.36; oval(g, 0, cy, 9, 8.5, '#ffd257', 2.4); litArea(g, 0, cy, 8, 7.5, 20);
     if (lv >= 2) for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3; g.beginPath(); g.moveTo(0, cy); g.arc(0, cy, 7, a, a + Math.PI / 3); g.closePath(); paint(g, ['#e2604a', '#7cc4e0', '#ffd257'][i % 3], 1.2); }
     else { line(g, [[0, cy - 8], [0, cy + 8]], 1.5); line(g, [[-8, cy], [8, cy]], 1.5); }
     if (lv >= 3) { pot(g, -W - 5, 1, 0.85); pot(g, W + 5, 1, 0.85); star5(g, -W + 1, -30 - H, 6, '#ffd257'); star5(g, W - 1, -30 - H, 6, '#ffd257'); }
@@ -128,6 +130,7 @@ Object.assign(BUILDINGS, {
     sword(g, -9, -50, 28); sword(g, 9, -50, 28); shieldPic(g, 0, -62, 1, '#4f7fa8');
     door(g, 0, 0, 30, 34, '#6d4326'); line(g, [[0, -1], [0, -32]], 1.8);
     banner(g, -36, -42, 17, 33, '#c9503f', '#ffd257'); banner(g, 36, -42, 17, 33, '#c9503f', '#ffd257');
+    for (const s of [-1, 1]) lantern(g, s * 21, -28, 0.7, '#ffdc7a');
     flag(g, 0, -90, 18, '#ffd257'); pot(g, -56, 2, 0.8); pot(g, 56, 2, 0.8);
   }],
   fortune: [1, 2, 3, 4].map((lv) => (g) => {   // 紫色帳篷、水晶球
@@ -172,7 +175,7 @@ Object.assign(BUILDINGS, {
     box(g, -W - 4, -5, W * 2 + 8, 6, '#d9c79a', 2.6);
     door(g, 0, -4, 22, 27, '#8a5a34');
     for (const s of [-1, 1]) {   // 展示窗
-      const x = s * W * 0.58; box(g, x - 13, -H + 7, 26, 21, '#cfeaf0', 2.6);
+      const x = s * W * 0.58; box(g, x - 13, -H + 7, 26, 21, '#cfeaf0', 2.6); litArea(g, x, -H + 17.5, 11.5, 9, 26, true);
       if (s < 0) { poly2(g, [[x, -H + 11], [x + 7, -H + 16], [x, -H + 25], [x - 7, -H + 16]], '#e2604a', 2); } else { poly2(g, [[x - 7, -H + 25], [x - 8, -H + 13], [x - 3, -H + 18], [x, -H + 11], [x + 3, -H + 18], [x + 8, -H + 13], [x + 7, -H + 25]], '#ffd257', 2); }
     }
     if (lv >= 2) { column(g, -W + 3, -5, H - 1, 7); column(g, W - 3, -5, H - 1, 7); column(g, -16, -5, H - 1, 6); column(g, 16, -5, H - 1, 6); }
