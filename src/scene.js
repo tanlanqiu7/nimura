@@ -16,6 +16,7 @@ NV.MainScene = class extends Phaser.Scene {
     if (NV.art) NV.art.create(this);
     if (NV.sceneArt) NV.sceneArt.create(this);
     if (NV.fx) NV.fx.create(this);
+    if (NV.bossFx) NV.bossFx.create(this);
     if (NV.mobArt) NV.mobArt.create(this);
     NV.scene = this;
     this.rt = 0;                  // 實際秒（受 ?speed 影響，不受 gameSpeed 影響）
@@ -513,6 +514,7 @@ NV.MainScene = class extends Phaser.Scene {
     sl.recalcStats();
     sl.updateLabel();
     const j = NV.JOBS[key];
+    if (NV.bossFx) NV.bossFx.job(sl);
     this.floatText(sl.x, sl.y - 60, '轉職成 ' + j.name + '！', '#ffe066', 22);
     this.log(sl.name + ' 轉職成 ' + j.name + '！');
   }

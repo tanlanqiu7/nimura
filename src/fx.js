@@ -89,6 +89,7 @@ NV.fx = {
     const sp = this.scene.add.sprite(x, y, key, 0).setOrigin(c.ox / c.w, c.oy / c.h).setScale((o.flip ? -k : k) * (o.sx ?? 1), k).setAngle(o.angle ?? 0).setDepth(o.depth ?? 2000);
     if (c.n > 1 && !o.still) sp.play(key);
     if (!c.loop && !o.keep) sp.once('animationcomplete', () => sp.destroy());
+    if (NV.bossFx) NV.bossFx.track(key, sp);
     return sp;
   },
   // 循環特效當飛行物
@@ -99,7 +100,7 @@ NV.fx = {
   },
   // 被打到的怪抖一下
   shake(m, px = 6) {
-    if (!m || !m.sprite || !m.sprite.active) return;
+    if (!m || !m.sprite || !m.sprite.active || m.dead || (m.fxRunUntil || 0) > this.scene.time.now) return;
     const v = { k: 1 };
     this.scene.tweens.add({ targets: v, k: 0, duration: 260, onUpdate: () => { if (m.sprite.active) m.sprite.x = m.x + Math.sin(v.k * 30) * px * v.k; } });
   },

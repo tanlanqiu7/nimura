@@ -10,6 +10,7 @@ NV.BossManager = class {
   }
 
   get active() { return this.current; }
+  get vfx() { return NV.bossFx && NV.bossFx.on ? NV.bossFx : null; }   // 特效（fx-boss.js），沒啟動是 null
 
   pendingCount(zone) {
     const m = this.requests[zone];
@@ -61,6 +62,7 @@ NV.BossManager = class {
     this.current = { def, phase: 'gather', participants, arrived: new Set(), gatherEnd: s.rt + C.bossGatherMaxSec, fight: null };
     s.boss = this.current;
     this.current.arrive = (sl) => this.arrive(sl);
+    if (this.vfx) this.vfx.gather(this.current);
     s.banner2('👹 ' + def.name + ' 被召喚了！活躍的薯來姆到 ' + NV.ZONES[zone - 1].name + ' 集合！', 6);
     for (const id of participants) {
       const sl = s.slimes.get(id);
@@ -80,6 +82,7 @@ NV.BossManager = class {
     if (!b) return;
     if (b.phase === 'gather') {
       const need = Math.max(1, Math.ceil(b.participants.size * C.bossGatherRatio));
+      if (this.vfx) this.vfx.gatherTick(b, b.arrived.size / need);
       if (b.arrived.size >= need || s.rt >= b.gatherEnd) this.spawn();
     } else if (b.phase === 'fight') {
       if (s.rt >= b.fight.endAt) b.fight.end(false);
@@ -92,6 +95,7 @@ NV.BossManager = class {
     b.phase = 'fight';
     b.fight = new NV.BossFight(s, this, b);
     s.battles.push(b.fight);
+    if (this.vfx) this.vfx.arrive(b.fight, b);
     for (const id of b.arrived) {
       const sl = s.slimes.get(id);
       if (sl && sl.state === 'bossWait') b.fight.addSlime(sl);
@@ -104,6 +108,7 @@ NV.BossManager = class {
     const b = this.current, s = this.scene;
     if (!b) return;
     b.phase = 'done';
+    if (this.vfx) this.vfx.clearSigil(b);
     this.current = null;
     s.boss = null;
     for (const id of b.participants) {
@@ -141,6 +146,8 @@ NV.BossFight = class extends NV.Battle {
     this.enraged = false;
   }
 
+  get vfx() { return this.mgr.vfx; }
+
   onJoin() {}
 
   slotPos(i) {
@@ -164,7 +171,7 @@ NV.BossFight = class extends NV.Battle {
   }
 
   modifyMonsterDamage(m, dmg) {
-    if (m === this.boss && this.shellUntil > this.scene.gt) return dmg * NV.CONFIG.shellDmg;
+    if (m === this.boss && this.shellUntil > this.scene.gt) { if (this.vfx) this.vfx.clank(m); return dmg * NV.CONFIG.shellDmg; }
     return dmg;
   }
 
@@ -172,8 +179,12 @@ NV.BossFight = class extends NV.Battle {
     this.scene.floatText(this.boss.x, this.boss.y - 80, text, '#ffb347', 26);
   }
 
+  // 特效打中後才跳傷害數字（ms＝特效回傳的時間；傷害本身照舊立刻算）
+  later(ms, fn) { this.scene.fxDelay = ms || 0; fn(); this.scene.fxDelay = 0; }
+
   updateExtra(dt) {
-    const U = NV.util, C = NV.CONFIG, s = this.scene, now = s.gt, m = this.boss;
+    if (this.vfx) this.vfx.tick(this);
+    const U = NV.util, C = NV.CONFIG, s = this.scene, now = s.gt, m = this.boss, F = this.vfx;
     if (!m || m.hp <= 0) return;
     const front = this.frontline();
     if (!front.length) return;
@@ -196,21 +207,23 @@ NV.BossFight = class extends NV.Battle {
     const all = () => this.members.filter((x) => !x.path.length);
     switch (this.def.zone) {
       case 1: // 艾比可
-        if (this.t.a >= 9) { this.t.a = 0; this.shout('炸蝦尾鞭！'); const f = this.frontline()[0]; if (f) this.hurt(f, m.atk * 3, m); }
+        if (this.t.a >= 9) { this.t.a = 0; this.shout('炸蝦尾鞭！'); const f = this.frontline()[0]; if (f) this.later(F && F.tail(m, f), () => this.hurt(f, m.atk * 3, m)); }
         if (this.t.b >= 25) {
-          this.t.b = 0; this.shout('萬籟蝦音♪');
-          all().forEach((x) => { x.buffs.song = { until: now + 5 }; s.floatText(x.x, x.y - 44, '♪', '#ffd0ff', 18); });
+          this.t.b = 0; this.shout('萬籟蝦音♪'); if (F) F.song(m);
+          all().forEach((x) => { x.buffs.song = { until: now + 5 }; if (!F) s.floatText(x.x, x.y - 44, '♪', '#ffd0ff', 18); });
         }
         if (this.t.c >= 35) {
           this.t.c = 0;
           const src = U.pick(all());
           if (src) {
             this.shout('名畫降臨！');
-            this.addMonster({
+            const add = this.addMonster({
               kind: { name: src.name + '的畫', color: src.color, hpMul: 1, atkMul: 1 }, lv: this.def.lv,
               x: m.x - 10, y: m.y + U.rand(-90, 90),
               stats: { maxHp: Math.round(src.stats.maxHp * 1.5), atk: src.stats.atk * 0.8, def: src.stats.def, atkInterval: src.stats.atkInterval * 1.5, exp: 0, gold: 0 },
-            }).noReward = true;
+            });
+            add.noReward = true;
+            if (F) F.painting(add);
           }
         }
         break;
@@ -219,15 +232,16 @@ NV.BossFight = class extends NV.Battle {
         if (!this.enraged && this.t.a >= C.shellEvery) { this.t.a = 0; this.shellUntil = now + C.shellSec; this.shout('膽小雷（縮殼）'); }
         if (this.t.b >= C.roarEvery) {
           this.t.b = 0; this.shout('蝸雷亂吼！');
-          all().forEach((x) => { if (C.roarMul) this.hurt(x, m.atk * C.roarMul, m); if (C.roarStun) x.buffs.stun = { until: now + C.roarStun }; });
+          this.later(F && F.roar(m), () => all().forEach((x) => { if (C.roarMul) this.hurt(x, m.atk * C.roarMul, m); if (C.roarStun) x.buffs.stun = { until: now + C.roarStun }; }));
         }
         if (!this.enraged && m.hp / m.maxHp < 0.25) { this.enraged = true; this.shellUntil = 0; this.shout('狂暴小雷！！'); }
         if (this.enraged) {
           if (this.t.c >= 3) {
             this.t.c = 0;
-            U.shuffle(all()).slice(0, 2).forEach((x) => this.hurt(x, m.atk * 1.0, m));
+            U.shuffle(all()).slice(0, 2).forEach((x) => this.later(F && F.bombs(m, x), () => this.hurt(x, m.atk * 1.0, m)));
             const a = this.zone.arena;
             m.x = a.x + U.rand(0, 120); m.y = a.y + U.rand(-90, 90);
+            m.fxRunUntil = s.time.now + 800;                          // 跑動中，被打不要抖（會跟移動打架）
             s.tweens.add({ targets: m.sprite, x: m.x, y: m.y, duration: 800 });
           }
         }
@@ -237,22 +251,25 @@ NV.BossFight = class extends NV.Battle {
           this.t.a = 0; this.shout('雷霆審判！');
           const C = NV.CONFIG, list = all();
           const n = C.pikaThunderN || Math.max(C.pikaThunderMin, Math.round(list.length * C.pikaThunderFrac));   // 第六輪：劈參戰人數 1/3（最少 2）
-          U.shuffle(list).slice(0, n).forEach((x) => this.hurt(x, m.atk * C.pikaThunderMul, m));
+          const hit = U.shuffle(list).slice(0, n);
+          this.later(F && F.judge(hit), () => hit.forEach((x) => this.hurt(x, m.atk * C.pikaThunderMul, m)));
         }
         if (this.t.b >= 30) { this.t.b = 0; this.rollDice(); }
         if (!this.fruitUsed && m.hp / m.maxHp <= 0.2) {
-          this.fruitUsed = true; m.hp = m.maxHp * 0.8; this.shout('祖傳果實！'); this.rollDice();
+          this.fruitUsed = true; m.hp = m.maxHp * 0.8; this.shout('祖傳果實！'); this.rollDice(F ? F.fruit(m) : 0);
         }
         break;
     }
   }
 
-  rollDice() {
-    const U = NV.util, s = this.scene, now = s.gt, m = this.boss;
-    const n = U.randInt(1, 6);
+  // wait＝骰子晚多久才掉下來（毫秒，只影響畫面）
+  rollDice(wait = 0) {
+    const U = NV.util, s = this.scene, now = s.gt, m = this.boss, F = this.vfx;
+    const n = U.randInt(1, 6), adds = [];
     const all = this.members;
     const text = ['', '全體攻擊 +30%', '全體回 30% 血', '頭目暈 5 秒', '全體受傷 +50%', '清掉我方 buff', '召喚 2 隻神聖鼠人'][n];
-    this.shout('🎲 ' + n + '：' + text);
+    const ms = F ? F.dice(m, n, wait) : 0;
+    this.later(ms, () => this.shout('🎲 ' + n + '：' + text));
     if (n === 1) all.forEach((x) => { x.buffs.diceAtk = { until: now + 15 }; });
     if (n === 2) all.forEach((x) => x.heal(x.stats.maxHp * 0.3));
     if (n === 3) m.frozenUntil = now + 5;
@@ -260,11 +277,13 @@ NV.BossFight = class extends NV.Battle {
     if (n === 5) all.forEach((x) => { for (const k of ['shield', 'regen', 'arrowRain', 'clone', 'diceAtk', 'invuln']) delete x.buffs[k]; x.shield = 0; });
     if (n === 6) {
       const band = NV.ZONES[2].bands[2];
-      for (let i = 0; i < 2; i++) this.addMonster({ kind: band.monster, lv: U.randInt(band.lv[0], band.lv[1]), x: m.x - 20, y: m.y + (i ? 80 : -80) });
+      for (let i = 0; i < 2; i++) adds.push(this.addMonster({ kind: band.monster, lv: U.randInt(band.lv[0], band.lv[1]), x: m.x - 20, y: m.y + (i ? 80 : -80) }));
     }
+    if (F) F.diceResult(m, n, all, adds, ms);
   }
 
   killMonster(m, killer) {
+    if (m.fxPainted && !m.dead && this.vfx) this.vfx.tear(m);
     super.killMonster(m, killer);
     if (m === this.boss) this.end(true);
   }
@@ -276,10 +295,13 @@ NV.BossFight = class extends NV.Battle {
     if (this.done) return;
     this.done = true;
     const s = this.scene, C = NV.CONFIG, def = this.def;
+    const F = this.vfx;
     for (const m of this.monsters) {
+      if (F && m === this.boss) continue;                          // 頭目的退場交給特效
       if (m.hp > 0 || m === this.boss) s.tweens.add({ targets: m.sprite, alpha: 0, duration: 800, onComplete: () => m.sprite.destroy() });
     }
     const fighters = [...this.stat.keys()].filter((sl) => s.slimes.get(sl.id) === sl);
+    if (F) won ? F.win(this, fighters) : F.leave(this);
     const top = (k) => fighters.slice().sort((a, b) => this.st(b)[k] - this.st(a)[k]).filter((x) => this.st(x)[k] > 0).slice(0, 3);
     const boards = { dmg: top('dmg'), tank: top('tank'), heal: top('heal') };
     const mvp = fighters.slice().sort((a, b) => this.contribOf(b) - this.contribOf(a))[0];
