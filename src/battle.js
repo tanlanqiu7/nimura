@@ -566,7 +566,8 @@ NV.Battle = class {
     const s = this.scene, C = NV.CONFIG, U = NV.util;
     if (m.dead) return;
     m.dead = true;
-    if (m.art) m.art.die(s.fxDelay);
+    if (m.isBoss && NV.bossFx && NV.bossFx.on) { /* 頭目的退場在 BossFight.end() */ }
+    else if (m.art) m.art.die(s.fxDelay);
     else s.tweens.add({ targets: m.sprite, alpha: 0, scale: 0.4, duration: 300, delay: s.fxDelay || 0, onComplete: () => m.sprite.destroy() });
     if (m.noReward) return;
     // 經驗按貢獻分，多人加成每人 +10%，上限 +30%

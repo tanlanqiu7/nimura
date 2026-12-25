@@ -482,5 +482,6 @@ NV.fxPaint = (() => {
     return key;
   }
 
-  return { CLIPS, bake };
+  // tools＝筆刷，給 fx-boss-paint.js 共用
+  return { CLIPS, bake, tools: { TAU, ph, out3, outExpo, outBack, r, poly, inked, halo, cut, starPts, star, moonPts, moon, puffs, smoke, shards, boltPts, bolt } };
 })();

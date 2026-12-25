@@ -476,6 +476,7 @@ NV.Slime = class {
     if (this.art) this.art.update(!this.alive ? 'ghost' : (moving && this.path.length ? 'move' : 'idle'), realDt);
     this.updateClone();
     if (NV.fx) NV.fx.aura(this);
+    if (NV.bossFx) NV.bossFx.slime(this);
     if (this.state === 'fighting') this.drawHp();
   }
 
@@ -561,6 +562,7 @@ NV.Slime = class {
       if (this.wears(8)) { this.hp = this.stats.maxHp; this.setRbuff('record', 300); }
       this.updateLabel();
       this.act('jump');
+      if (NV.bossFx) NV.bossFx.level(this);
       this.scene.floatText(this.x, this.y - 56, 'LEVEL UP!', '#ffe066', 22);
       this.scene.log(this.name + ' 升到 Lv' + this.level + '！');
     }
