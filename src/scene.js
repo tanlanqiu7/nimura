@@ -39,6 +39,7 @@ NV.MainScene = class extends Phaser.Scene {
     this.drawMap();
     this.drawUI();
     this.village.drawAll();
+    if (NV.sky) NV.sky.create(this);
 
     this.time.addEvent({ delay: 2000, loop: true, callback: () => this.refreshStats() });
     this.time.addEvent({ delay: 500, loop: true, callback: () => this.refreshPanel() });
@@ -903,6 +904,7 @@ NV.MainScene = class extends Phaser.Scene {
     this.village.update();
     this.bossMgr.update();
     this.events.update();
+    if (NV.sky) NV.sky.update(deltaMs / 1000, dt / C.gameSpeed);
     this.drawBossBar();
     this.saveTimer -= dt / this.speed;
     if (this.saveTimer <= 0) { this.saveTimer = C.autosaveSec; this.saveGame(false); }

@@ -9,7 +9,9 @@ NV.SCENE_ART = {
     temple: 4, inn: 4, food: 4, potion: 4, smithy: 4, training: 4, watchtower: 2, altar: 4,
     guild: 1, fortune: 4, onsen: 4, museum: 4, gacha: 4,
   },
-  props: ['lot', 'smoke', 'wheat', 'bubble', 'mist', 'flame', 'steam', 'shard', 'gate_w', 'gate_e', 'gate_s'],
+  lit: { onsen: [3, 4], watchtower: [2, 2], training: null },   // 有夜晚燈光圖的等級範圍（沒寫的建築＝每級都有）
+  props: ['lot', 'smoke', 'wheat', 'bubble', 'mist', 'flame', 'steam', 'shard', 'gate_w', 'gate_e', 'gate_s',
+    'puddle', 'drop', 'ripple', 'splash', 'fogbank', 'heat', 'ember', 'star', 'meteor', 'lamp'],   // 第二行是天氣與夜晚用的（src/sky.js）
   // 冒煙／熱氣的位置（各級）：[x, 高度]
   smoke: { food: [null, [27, 88], [34, 98], [34, 98]], inn: [null, [-41, 88], [-47, 88], [-47, 88]], smithy: [[24, 86], [29, 89], [35, 92], [35, 92]] },
   originY: 158 / 170,                               // 建築圖的地面線位置
@@ -25,7 +27,11 @@ NV.sceneArt = {
     for (const id of [2, 3]) s.load.image('sc-fog-' + id, A.dir + 'fog_' + id + '.webp');
     for (let i = 0; i <= 5; i++) s.load.image('sc-statue-' + i, A.dir + 'statue_' + i + '.png');
     for (const p of A.props) s.load.image('sc-p-' + p, A.dir + 'p_' + p + '.png');
-    for (const k of Object.keys(A.buildings)) for (let i = 1; i <= A.buildings[k]; i++) s.load.image('sc-b-' + k + '-' + i, A.dir + 'b_' + k + '_' + i + '.png');
+    for (const k of Object.keys(A.buildings)) for (let i = 1; i <= A.buildings[k]; i++) {
+      s.load.image('sc-b-' + k + '-' + i, A.dir + 'b_' + k + '_' + i + '.png');
+      const r = k in A.lit ? A.lit[k] : [1, 9];
+      if (r && i >= r[0] && i <= r[1]) s.load.image('sc-n-' + k + '-' + i, A.dir + 'n_' + k + '_' + i + '.png');
+    }
   },
 
   create(s) { this.on = s.textures.exists('sc-map') === true; },
@@ -104,6 +110,8 @@ NV.sceneArt = {
     const key = 'sc-b-' + d.key + '-' + lv;
     if (!s.textures.exists(key)) return null;
     const base = p.y + 40, parts = [s.add.image(0, 0, key).setOrigin(0.5, NV.SCENE_ART.originY).setScale(0.5)];
+    const lit = 'sc-n-' + d.key + '-' + lv;      // 夜晚的燈，亮度由 sky.js 控制
+    if (s.textures.exists(lit)) { const n = s.add.image(0, 0, lit).setOrigin(0.5, NV.SCENE_ART.originY).setScale(0.5).setAlpha(0); parts.push(n); if (NV.sky) NV.sky.addLamp(n); }
     const sm = (NV.SCENE_ART.smoke[d.key] || [])[lv - 1];
     if (sm) parts.unshift(...this.smoke(s, sm[0], -sm[1]));
     if (d.key === 'onsen') for (const x of [-20, 2, 24]) parts.push(...this.smoke(s, x, -24, 'steam', 1));

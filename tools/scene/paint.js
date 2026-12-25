@@ -61,8 +61,32 @@ function bumpy(pts, size, depth) {
   return out;
 }
 
+// ---------- 夜晚的燈 ----------
+// 畫建築時順便記下會發光的地方，build.js 再另外輸出一張只有燈光的圖（n_建築_等級.png），天黑時疊上去。
+// draw(g, src)：把那個零件用亮的樣子重畫一次；src＝整棟建築的圖
+let LIGHTS = null;
+const lamp = (g, x, y, r, draw, c = '255,190,90') => { if (LIGHTS) LIGHTS.push({ m: g.getTransform(), seed, x, y, r, draw, c }); };
+// 沒有專屬零件的地方：照原圖貼回來（保持白天的亮度）再罩一層暖色
+const litArea = (g, x, y, rx, ry, r, square, c, bottom = 99) => lamp(g, x, y, r, (k, src) => {
+  const m = k.getTransform();
+  k.save(); k.beginPath(); square ? k.rect(x - rx, y - ry, rx * 2, ry * 2) : k.ellipse(x, y, rx, ry, 0, 0, 7); k.clip(); k.beginPath(); k.rect(-99, -200, 198, 200 + bottom); k.clip();
+  k.setTransform(1, 0, 0, 1, 0, 0); k.drawImage(src, 0, 0); k.setTransform(m);
+  k.fillStyle = 'rgba(255,206,110,.28)'; k.fillRect(x - rx, y - ry, rx * 2, ry * 2); k.restore();
+}, c);
+function drawLights(g, list, src) {
+  const old = LIGHTS; LIGHTS = null;
+  for (const l of list) {   // 先鋪光暈
+    g.setTransform(l.m); const q = g.createRadialGradient(l.x, l.y, 0, l.x, l.y, l.r);
+    q.addColorStop(0, `rgba(${l.c},.55)`); q.addColorStop(0.45, `rgba(${l.c},.2)`); q.addColorStop(1, `rgba(${l.c},0)`);
+    g.fillStyle = q; g.fillRect(l.x - l.r, l.y - l.r, l.r * 2, l.r * 2);
+  }
+  for (const l of list) { g.setTransform(l.m); srand(l.seed); l.draw(g, src); }
+  LIGHTS = old;
+}
+
 // ---------- 共用零件 ----------
 const windowLit = (g, x, y, w, h, lit) => {
+  lamp(g, x + w / 2, y + h / 2, w * 1.5, (k) => windowLit(k, x, y, w, h, true));
   box(g, x, y, w, h, lit ? '#ffdc7a' : '#a9cfd6', 2.4);
   line(g, [[x + w / 2, y], [x + w / 2, y + h]], 1.6); line(g, [[x, y + h / 2], [x + w, y + h / 2]], 1.6);
 };
@@ -71,6 +95,7 @@ const door = (g, x, y, w, h, c = '#8a5a34') => {
   oval(g, x + w * 0.24, y - h * 0.42, 1.4, 1.4, '#f0c94a', 1.2);
 };
 const lantern = (g, x, y, s = 1, c = '#e2574a') => {
+  lamp(g, x, y, 22 * s, (k) => { lantern(k, x, y, s, c); k.fillStyle = 'rgba(255,232,150,.5)'; k.beginPath(); k.ellipse(x, y, 5 * s, 5.5 * s, 0, 0, 7); k.fill(); });
   line(g, [[x, y - 11 * s], [x, y - 6 * s]], 1.8);
   oval(g, x, y, 6.5 * s, 7 * s, c, 2.2); line(g, [[x - 5 * s, y], [x + 5 * s, y]], 1.2, '#ffd98a');
 };
@@ -121,6 +146,7 @@ const BUILDINGS = {
       box(g, -54, -36, 108, 25, '#c98d52'); line(g, [[-52, -24], [52, -24]], DW, '#8c5a30');
       oval(g, -32, -8, 9, 9, '#8a5a34'); oval(g, 32, -8, 9, 9, '#8a5a34'); oval(g, -32, -8, 2, 2, INK, 0); oval(g, 32, -8, 2, 2, INK, 0);
       stripes(g, -62, -86, 124, 18, 7, '#fbf3e0', '#e2604a');
+      litArea(g, 0, -47, 34, 10, 52, true);
     },
     (g) => { restaurant(g, 2); }, (g) => { restaurant(g, 3); }, (g) => { restaurant(g, 4); },
   ],
@@ -137,6 +163,7 @@ const BUILDINGS = {
     oval(g, 0, cy, R * 1.12, R, null);
     for (const [x, y, r] of [[-12, -1, 4], [7, 3, 3], [14, -5, 2.4]]) oval(g, x * k, cy + y * k, r, r, '#ffffffaa', 1.4);
     box(g, -11 * k, cy - R - 14 * k, 22 * k, 9 * k, '#b9814c');
+    litArea(g, 0, cy, R * 1.06, R * 0.94, R * 1.5, false, '190,220,255', -40 * k - 15);
     // 房身
     const T = -40 * k - 2;
     box(g, -W, T, W * 2, -T, '#f3e6c8');
@@ -164,6 +191,7 @@ const BUILDINGS = {
     }
     g.restore(); oval(g, 0, cy, R * 1.05, R, null);
     curve(g, [[-R * 0.72, cy - R * 0.2], [-R * 0.6, cy - R * 0.55], [-R * 0.3, cy - R * 0.75]], 3.4, '#ffffff');
+    litArea(g, 0, cy, R * 0.99, R * 0.94, R * 1.6, false, undefined, -54 * k - 2);
     // 機身
     poly(g, [[-W + 3, -48 * k], [W - 3, -48 * k], [W + 3, 0], [-W - 3, 0]], '#f08fb0');
     box(g, -W - 4, -54 * k, W * 2 + 8, 11 * k, '#fbf3e0');

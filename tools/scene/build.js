@@ -9,7 +9,7 @@ const root = path.resolve(__dirname, '../..'), out = path.join(root, 'assets/sce
   await p.setContent('<body></body>');
   await p.addScriptTag({ path: path.join(root, 'src/data.js') });
   await p.addScriptTag({ path: path.join(__dirname, 'paint.js') });
-  for (const f of ['paint-buildings.js', 'paint-zones.js']) if (fs.existsSync(path.join(__dirname, f))) await p.addScriptTag({ path: path.join(__dirname, f) });
+  for (const f of ['paint-buildings.js', 'paint-zones.js', 'paint-weather.js']) if (fs.existsSync(path.join(__dirname, f))) await p.addScriptTag({ path: path.join(__dirname, f) });
   // 泥球畫的國王（王之雕像本體）
   const king = 'data:image/png;base64,' + fs.readFileSync(path.join(__dirname, 'king.png')).toString('base64');
   await p.evaluate((src) => new Promise((ok, no) => { window.KING = new Image(); KING.onload = ok; KING.onerror = no; KING.src = src; }), king);
@@ -22,7 +22,11 @@ const root = path.resolve(__dirname, '../..'), out = path.join(root, 'assets/sce
     make('map.webp', 1920, 1080, 1, 0, 0, (g) => drawMap(g, NV), 'image/webp', 0.92);
     make('fog_2.webp', NV.ZONES[1].rect.w, NV.ZONES[1].rect.h, 1, 0, 0, (g) => drawFog(g, NV.ZONES[1].rect, ['#c3cfc0', '#d5dfd0', '#cad6c6', '#9fb09f']), 'image/webp', 0.92);
     make('fog_3.webp', NV.ZONES[2].rect.w, NV.ZONES[2].rect.h, 1, 0, 0, (g) => drawFog(g, NV.ZONES[2].rect, ['#a397b4', '#b8acc8', '#ada0be', '#85789a']), 'image/webp', 0.92);
-    for (const [key, lvs] of Object.entries(BUILDINGS)) lvs.forEach((fn, i) => make('b_' + key + '_' + (i + 1) + '.png', 190, 170, 2, 95, 158, (g) => { srand(100 + i); fn(g); }));
+    for (const [key, lvs] of Object.entries(BUILDINGS)) lvs.forEach((fn, i) => {
+      let src, lights = [];
+      make('b_' + key + '_' + (i + 1) + '.png', 190, 170, 2, 95, 158, (g) => { srand(100 + i); LIGHTS = lights; fn(g); LIGHTS = null; src = g.canvas; });
+      if (lights.length) make('n_' + key + '_' + (i + 1) + '.png', 190, 170, 2, 95, 158, (g) => drawLights(g, lights, src));   // 夜晚的燈
+    });
     STATUE.forEach((fn, i) => make('statue_' + i + '.png', 150, 120, 2, 75, 108, (g) => { srand(40); fn(g); }));
     for (const [key, [w, h, fn]] of Object.entries(PROPS)) make('p_' + key + '.png', w, h, 2, w / 2, h - 2, (g) => { srand(3); fn(g); });
     return res;
